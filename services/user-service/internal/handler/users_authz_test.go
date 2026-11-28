@@ -15,9 +15,9 @@ import (
 
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authz"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/access"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/handler"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/testdb"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/user-service/internal/access"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/user-service/internal/handler"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/user-service/internal/testdb"
 )
 
 func enforcer(t *testing.T, policy string) *authz.Enforcer {

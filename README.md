@@ -12,11 +12,12 @@
 - `pkg/` — サービス間で共有するGoライブラリ(`authmw`: Cognito JWT検証、`ledgerpb`: `proto/`から生成したgRPCコード)
 - `services/` — マイクロサービス本体(Go)。サービスごとに独立したGoモジュール。
   - `sample-service/` — Cognito認証付きのサンプルHTTP API(`/health`, `/me`)
-  - `ledger-service/` — 台帳サービス。ユーザープロフィールの公開 HTTP API と、記帳・残高照会の内部専用 gRPC（`:9090`）を持つ。Aurora PostgreSQL を使用する（[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md)）
-  - `admin-bff/` — 管理画面用のGraphQL BFF(`gqlgen`)。Cognitoトークンを素通しして`ledger-service`を呼び、集約する([ADR 0007](docs/adr/0007-admin-bff-graphql.md))
+  - `ledger-service/` — 台帳サービス。HTTP はヘルスチェックのみ。記帳・残高照会は内部 gRPC で提供する（[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md)）
+  - `user-service/` — プロフィール API と専用 Aurora PostgreSQL を持つ（[ADR 0019](docs/adr/0019-user-profile-service-boundary.md)）
+  - `admin-bff/` — 管理画面用のGraphQL BFF(`gqlgen`)。Cognitoトークンを素通しして`user-service`を呼び、集約する([ADR 0007](docs/adr/0007-admin-bff-graphql.md))
 - `infra/` — AWS CDK(TypeScript)。共有: `NetworkStack` / `AuthStack`(Cognito) / `AppConfigStack` / `GithubOidcProviderStack`。サービスごと(`infra/lib/app.ts`の`SERVICES`): `EcrStack` / `GithubOidcRoleStack` / `FargateServiceStack` / `ServicePipelineStack` / (DBを持つ場合)`DatabaseStack` / (他サービスを呼ぶ場合)`dependsOn`で依存先のURLを自動注入
 - `docs/` — 文書。開発の指針、種類ごとのフォルダ、読む順番は [docs/README.md](docs/README.md)
-- `.github/workflows/` — `service-release.yml`(再利用可能ワークフロー本体)+ サービスごとの薄い呼び出し元(`ci-sample-service.yml`, `ci-ledger-service.yml`, `ci-admin-bff.yml`)
+- `.github/workflows/` — `service-release.yml`(再利用可能ワークフロー本体)+ サービスごとの薄い呼び出し元(`ci-sample-service.yml`, `ci-ledger-service.yml`, `ci-user-service.yml`, `ci-admin-bff.yml`)
 
 設計の全体像(システム構成図・サービス一覧・既知のギャップ)は [docs/architecture/](docs/architecture/README.md) を参照。個々の決定の背景は [ADR 一覧](docs/adr/README.md) からたどれる。
 
@@ -47,6 +48,7 @@ CDK の合成に成功すると `infra/cdk.out/` に CloudFormation テンプレ
 ```sh
 docker run --rm -d --name ledger-test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16.4
 (cd services/ledger-service && LEDGER_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' go test ./...)
+(cd services/user-service && USER_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' go test ./...)
 (cd infra && npm test)
 ```
 

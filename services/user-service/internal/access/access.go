@@ -1,4 +1,4 @@
-// Package access loads ledger-service's authorization policy.
+// Package access loads user-service's authorization policy.
 package access
 
 import (
@@ -10,7 +10,7 @@ import (
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authz"
 )
 
-// Permissions checked by ledger-service. Code names permissions, never roles (docs/adr/0011).
+// Permissions checked by user-service. Code names permissions, never roles (docs/adr/0011).
 const (
 	ReadAnyProfile = "users:read_any"
 )

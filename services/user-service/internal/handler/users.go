@@ -11,7 +11,7 @@ import (
 
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authz"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/access"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/user-service/internal/access"
 )
 
 type User struct {

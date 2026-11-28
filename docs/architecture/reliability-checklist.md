@@ -21,15 +21,15 @@ covers:
 | 冪等性キー仕様統一 | △ | キーは `idempotency_keys` に永続化。保持期間、期限後の再送の扱い、安全な削除方法は未設計 |
 | 並行リクエスト(In-Flight Collision)の挙動 | △ | 後発の依頼は先の処理の確定を待ち、同じ結果を返す（[受け入れテスト](fitness-functions.md#要件の受け入れ条件) で100件同時に確認）。先の処理が `lock_timeout` を超えた場合の応答は未検証 |
 | ペイロード不一致検知(Request Hash) | ✓ | SHA-256でリクエスト内容をハッシュ化し、同じキーでハッシュが違えば`codes.InvalidArgument` |
-| タイムアウト・リトライ予算の階層設計 | △ | `admin-bff` の `/query` は8秒、HTTP クライアントと台帳 HTTP はともに5秒。応答に必要な余裕と再試行予算は未設計。台帳 gRPC の3秒は別経路 |
+| タイムアウト・リトライ予算の階層設計 | △ | `admin-bff` の `/query` は8秒、HTTP クライアントと user-service の HTTP はともに5秒。応答に必要な余裕と再試行予算は未設計。台帳 gRPC の3秒は別経路 |
 
 ## 2. アプリケーション・ランタイム（Go/ECS の無停止）
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
 | Graceful Shutdownのシーケンス | ✓ | [pkg/httpserver/run.go](../../pkg/httpserver/run.go) の `Run`: SIGTERM受信→readiness falseに→猶予期間待機→`srv.Shutdown`→クリーンアップ(DBプール・gRPCサーバーのクローズ)。ECSの`stopTimeout`は120秒(Fargate最大値)に設定 |
-| コンテナシグナル伝播(exec形式ENTRYPOINT) | ✓ | 3サービスとも`ENTRYPOINT ["/service"]` |
-| CPUスロットリング対策(automaxprocs) | ✓ | 3サービスとも`_ "go.uber.org/automaxprocs"`を`main`でblank import |
+| コンテナシグナル伝播(exec形式ENTRYPOINT) | ✓ | 各サービスの Dockerfile は exec 形式の `ENTRYPOINT` を使う |
+| CPUスロットリング対策(automaxprocs) | ✓ | 各サービスの `main` で automaxprocs を読み込む |
 | ヘルスチェック分離(Liveness/Readiness) | ✓ | `/health/live`(プロセスが生きているか)と`/health/ready`(トラフィックを受けてよいか)を分離。`ledger-service`のReadinessはDBへの2秒pingと、gRPCサーバーが動いていることも含む（[readiness のテスト](../../pkg/httpserver/readiness_test.go)）。ALBのヘルスチェックは`/health/ready`を見る |
 
 ## 3. データベース・台帳コア(Aurora PostgreSQLの無停止・整合性)

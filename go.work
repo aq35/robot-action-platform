@@ -5,4 +5,5 @@ use (
 	./services/admin-bff
 	./services/ledger-service
 	./services/sample-service
+	./services/user-service
 )

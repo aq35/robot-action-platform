@@ -14,26 +14,19 @@ import (
 	_ "go.uber.org/automaxprocs"
 	"google.golang.org/grpc"
 
-	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/ledgerpb"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/access"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/db"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/grpcserver"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/handler"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/ledgercore"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/migrations"
 )
 
-// httpRequestTimeout and grpcRequestTimeout are this service's slice of the
-// timeout hierarchy: admin-bff budgets 5s for its call here (see
-// services/admin-bff/internal/ledgerclient), so the HTTP side must resolve
-// well inside that. The internal gRPC side gets its own, tighter budget.
-const (
-	httpRequestTimeout = 5 * time.Second
-	grpcRequestTimeout = 3 * time.Second
-)
+// grpcRequestTimeout bounds each internal gRPC call (including its DB work).
+// ledger-service has no public HTTP API: its HTTP port serves health checks
+// only, and user profiles live in user-service (docs/adr/0019).
+const grpcRequestTimeout = 3 * time.Second
 
 func databaseURL(forMigration bool) string {
 	u := url.URL{
@@ -77,30 +70,14 @@ func main() {
 		return
 	}
 
-	region := os.Getenv("COGNITO_REGION")
-	userPoolID := os.Getenv("COGNITO_USER_POOL_ID")
-	if region == "" || userPoolID == "" {
-		log.Fatal("COGNITO_REGION and COGNITO_USER_POOL_ID must be set")
-	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-
-	verifier, err := authmw.NewJWTVerifier(ctx, region, userPoolID)
-	if err != nil {
-		log.Fatalf("failed to initialize JWT verifier: %v", err)
-	}
 
 	pool, err := db.Connect(ctx, databaseURL(false))
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
 
-	enforcer, err := access.NewEnforcer()
-	if err != nil {
-		log.Fatalf("failed to load authorization policy: %v", err)
-	}
-	users := handler.NewUserStore(pool, enforcer)
 	store := ledgercore.NewStore(pool)
 
 	// NOTE: readiness also requires the gRPC server to be serving. HTTP and gRPC
@@ -116,20 +93,15 @@ func main() {
 		grpcServing.Load,
 	)
 
-	timeout := httpserver.TimeoutMiddleware(httpRequestTimeout)
-
+	// NOTE: health checks only. Do not add business endpoints here: the ledger
+	// is reached through internal gRPC alone (docs/adr/0006, docs/adr/0019).
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", httpserver.LiveHandler)
 	mux.HandleFunc("GET /health/ready", readiness.Handler())
-	mux.Handle("POST /users/me", timeout(authmw.RequireAuth(verifier)(http.HandlerFunc(users.CreateMe))))
-	mux.Handle("GET /users/me", timeout(authmw.RequireAuth(verifier)(http.HandlerFunc(users.GetMe))))
-	mux.Handle("PATCH /users/me", timeout(authmw.RequireAuth(verifier)(http.HandlerFunc(users.UpdateMe))))
-	mux.Handle("GET /users/{id}", timeout(authmw.RequireAuth(verifier)(http.HandlerFunc(users.GetByID))))
 
-	// Internal-only ledger.v1.LedgerService (see docs/adr/0006): a separate
-	// port from the public HTTP API above. Nothing currently restricts who
-	// can reach it at the network level — that's done at the infra layer
-	// (security group / internal listener) once something actually calls it.
+	// Internal-only ledger.v1.LedgerService (see docs/adr/0006). Nothing yet
+	// restricts which internal services can reach it at the network level —
+	// that's done at the infra layer once something actually calls it.
 	logger := observability.NewLogger("ledger-service")
 	grpcServer := grpc.NewServer(grpc.ChainUnaryInterceptor(
 		observability.UnaryServerInterceptor(logger),

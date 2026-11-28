@@ -69,15 +69,13 @@ func Open(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
-// CreateUser inserts a user profile and returns its id.
-func CreateUser(t testing.TB, pool *pgxpool.Pool, cognitoSub string) string {
+// NewOwnerID returns an opaque profile ID without creating a local profile.
+func NewOwnerID(t testing.TB, pool *pgxpool.Pool) string {
 	t.Helper()
 	var id string
-	err := pool.QueryRow(context.Background(), `
-		INSERT INTO users (cognito_sub, email, display_name) VALUES ($1, $1 || '@example.com', $1) RETURNING id
-	`, cognitoSub).Scan(&id)
+	err := pool.QueryRow(context.Background(), "SELECT gen_random_uuid()").Scan(&id)
 	if err != nil {
-		t.Fatalf("create user: %v", err)
+		t.Fatalf("generate owner ID: %v", err)
 	}
 	return id
 }

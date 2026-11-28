@@ -36,7 +36,7 @@ LABEL_RE = re.compile(r"【([^】]{1,4})】")
 # Mentions of a term inside 「」 or backticks are allowed (talking about the word).
 QUOTED_RE = re.compile(r"「[^」]*」|`[^`]*`")
 INLINE_LINK_RE = re.compile(r"\]\(\s*(?:<([^>]+)>|([^\s)]+))")
-ADR_LINK_RE = re.compile(r"\[(\d{4})\]\((\d{4}-[^/]+\.md)\)")
+ADR_LINK_RE = re.compile(r"\[(\d{4})\]\((\d{4}-[^/()]+\.md)\)")
 
 
 # --- reading documents -------------------------------------------------------

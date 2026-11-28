@@ -5,8 +5,8 @@ package graph
 // It serves as dependency injection for your app, add any dependencies you require
 // here.
 
-import "github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/ledgerclient"
+import "github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/userclient"
 
 type Resolver struct {
-	LedgerClient *ledgerclient.Client
+	UserClient *userclient.Client
 }

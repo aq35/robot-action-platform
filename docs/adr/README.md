@@ -30,14 +30,14 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0001](0001-initial-architecture.md) | 初期アーキテクチャ方針 | モノレポ、GitHub Flow、最初のサービスは ECS Fargate で常時稼働 | 一部置き換え | [0002](0002-cicd-hybrid-pipeline.md)（CI/CD 分担のみ） |
 | [0002](0002-cicd-hybrid-pipeline.md) | GitHub Actions(CI)とCodePipeline(CD)のハイブリッド | GitHub ActionsはECR pushまで、CodePipelineはデプロイのみ。OIDC認証。デプロイ戦略(rolling/blueGreen)と手動承認を切替可能に | 承認 | — |
 | [0003](0003-per-service-pipeline.md) | パイプラインはサービスごと | 1サービス=1 ECR=1パイプライン。トリガーはGitHub Actionsのpathフィルタ。OIDCロールはGitHub Environmentでサービスごとに分離 | 承認 | — |
-| [0004](0004-ledger-service-database.md) | ledger-serviceとDB | ユーザー管理から着手。Aurora PostgreSQL専用クラスター。マイグレーションは同一イメージの`migrate`サブコマンド+`ecs run-task`。AppConfigは土台のみ | 承認 | — |
+| [0004](0004-ledger-service-database.md) | ledger-serviceとDB | ユーザー管理から着手。Aurora PostgreSQL専用クラスター。マイグレーションは同一イメージの`migrate`サブコマンド+`ecs run-task`。AppConfigは土台のみ | 一部置き換え | [0019](0019-user-profile-service-boundary.md)（プロフィールの分離） |
 | [0005](0005-db-client-and-connection-pooling.md) | DBクライアントとプール設定 | GORMではなくpgx/pgxpoolを直接使用。RDS Proxyは今の接続パターン(ECS常駐+クライアント側プール)では不要。pgxpoolの接続数・寿命を明示的に固定 | 承認 | — |
 | [0006](0006-ledger-core-internal-only-boundary.md) | 台帳のコア操作は内部専用 | 公開プロフィール API と内部台帳 API を区別。gRPC と記帳処理は実装済み。内部の呼び出し経路は未構成 | 承認 | — |
-| [0007](0007-admin-bff-graphql.md) | admin-bffはGraphQL | gqlgenを採用。Cognitoトークンをそのまま転送して`ledger-service`を呼ぶ(新しいサービス間認証は作らない) | 一部置き換え | [0014](0014-cloudfront-https-and-internal-alb.md)（呼び出し先の URL のみ） |
-| [0008](0008-global-expansion-readiness.md) | 複数国展開への備え(通貨・時刻・データレジデンシー) | 金額はint64最小単位+通貨コード(対応済み)、UTC/TIMESTAMPTZ(対応済み)。口座のユーザー×通貨単位化、business_date、台帳からのPII分離、CDKのリージョン複製は将来対応 | 承認 | — |
+| [0007](0007-admin-bff-graphql.md) | admin-bffはGraphQL | gqlgenを採用。Cognitoトークンをそのまま転送して`ledger-service`を呼ぶ(新しいサービス間認証は作らない) | 一部置き換え | [0014](0014-cloudfront-https-and-internal-alb.md)（内部経路）、[0019](0019-user-profile-service-boundary.md)（プロフィールの参照先） |
+| [0008](0008-global-expansion-readiness.md) | 複数国展開への備え(通貨・時刻・データレジデンシー) | 金額はint64最小単位+通貨コード(対応済み)、UTC/TIMESTAMPTZ(対応済み)。口座のユーザー×通貨単位化、business_date、台帳からのPII分離、CDKのリージョン複製は将来対応 | 一部置き換え | [0019](0019-user-profile-service-boundary.md)（プロフィールの分離） |
 | [0009](0009-scheduling-and-i18n-readiness.md) | スケジュール・多言語通知への備え | IANAタイムゾーン+UTC保存+EventBridge Scheduler、冪等性キー。翻訳責務は通知ワーカーに集約。いずれも未着手 | 承認 | — |
 | [0010](0010-global-expansion-pitfalls.md) | KYC/AML・GDPR・同意履歴・CDN | KYCはアダプター構造、GDPR削除権は暗号シュレッディングで台帳の不変性と両立、フィーチャーフラグに`country_code`、同意履歴テーブル、氏名住所の国際化、CDN配信。いずれも未着手 | 承認 | — |
-| [0011](0011-authorization-permission-based.md) | 認可はpermissionベースで外部化 | コードにロール名を書かない。`pkg/authz`にCasbin(RBACエンジンをPBAC的に使う)を実装済み。ledger-service の `/users/{id}` で使用（0015） | 承認 | — |
+| [0011](0011-authorization-permission-based.md) | 認可はpermissionベースで外部化 | コードにロール名を書かない。`pkg/authz`にCasbin(RBACエンジンをPBAC的に使う)を実装済み。user-service の `/users/{id}` で使用（0015） | 承認 | — |
 | [0012](0012-aurora-connection-lifetime.md) | Aurora の接続寿命と一時停止 | 接続更新と自動停止を分けて扱う。障害時の再接続と停止・復帰を検証する | 提案 | — |
 | [0013](0013-workload-placement.md) | 現行サービスの実行基盤 | ECS Fargate を維持し、新規処理はワークロードに合わせて選ぶ | 承認 | — |
 | [0014](0014-cloudfront-https-and-internal-alb.md) | CloudFront の HTTPS と内部 ALB | 外からは CloudFront の HTTPS だけで入る。ALB は内部専用、サービス間は内部 ALB を使う | 提案 | — |
@@ -45,5 +45,6 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0016](0016-request-id-and-structured-logs.md) | リクエスト ID と構造化ログ | `X-Request-Id` をサービス間で受け渡し、slog の JSON に必ず含める | 提案 | — |
 | [0017](0017-ledger-database-deletion-protection.md) | 台帳 DB の削除保護 | 既定で削除保護とスナップショット。使い捨ての環境だけ明示して外す | 提案 | — |
 | [0018](0018-go-workspace-and-module-builds.md) | go.work とモジュール単体のビルド | go.work はコミットし、CI で `GOWORK=off` のビルドも確かめる | 提案 | — |
+| [0019](0019-user-profile-service-boundary.md) | プロフィールのサービスと DB を台帳から分離 | プロフィールは user-service が保持する | 承認 | — |
 
 ADR を追加したら、この表に1行足す。

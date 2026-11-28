@@ -7,7 +7,7 @@ covers:
 
 # turbo-octo-funicular 全体アーキテクチャ
 
-【現行】今動いている構成をまとめる。
+【現行】リポジトリのコードと CDK が定義する構成をまとめる。
 判断の理由は、[ADR 一覧](../adr/README.md) から各 ADR をたどる。
 目的と提供範囲は [サービス群の共通要件](../prd/global-service-platform.md) を参照する。
 市場を広げるときの構成は [世界展開の設計案](../design/global-expansion.md) を参照する。
@@ -36,6 +36,7 @@ flowchart TB
         ECR1[sample-service]
         ECR2[ledger-service]
         ECR3[admin-bff]
+        ECR4[user-service]
     end
     GHA -->|OIDC, GitHub Environmentで権限分離| ECRs
 
@@ -54,18 +55,20 @@ flowchart TB
         ALB["内部 ALB<br/>サービスごとに1つ"] --> ECS
         subgraph ECS[ECS Fargate]
             S1["sample-service<br/>/health /me"]
-            S2["ledger-service<br/>/health /users/*<br/>:9090 gRPC（呼び出し経路未構成）"]
+            S2["ledger-service<br/>/health<br/>:9090 gRPC（呼び出し経路未構成）"]
             S3["admin-bff<br/>GraphQL /query (ADR0007)"]
+            S4["user-service<br/>/users/* (ADR0019)"]
         end
         DB[(Aurora PostgreSQL<br/>Serverless v2)]
         S2 --- DB
+        S4 --- UDB[(プロフィール専用 Aurora PostgreSQL)]
     end
     Dep --> ECS
 
     S1 -.->|JWT検証| Cognito[Amazon Cognito User Pool]
-    S2 -.->|JWT検証| Cognito
+    S4 -.->|JWT検証| Cognito
     S3 -.->|JWT検証| Cognito
-    S3 -->|内部 ALB 経由でトークンを転送| S2
+    S3 -->|内部 ALB 経由でトークンを転送| S4
 
     AppConfig[AWS AppConfig<br/>土台のみ、フラグ未定義]
 ```
@@ -77,20 +80,21 @@ proto/                  サービス間のgRPC契約(.proto)
 pkg/                     共有Goライブラリ: authmw(JWT検証), authz(認可), httpserver, observability(リクエストID・ログ), ledgerpb(protoから生成)
 services/
   sample-service/        最初のサンプルAPI
-  ledger-service/        ユーザー管理と台帳コア + Aurora PostgreSQL
+  ledger-service/        台帳コア + Aurora PostgreSQL
+  user-service/          プロフィール API + 専用 Aurora PostgreSQL
   admin-bff/              管理画面用GraphQL BFF
 infra/                   AWS CDK(TypeScript)。lib/app.ts の SERVICES でサービスを追加
 docs/                    文書。全体の地図は docs/README.md
 .github/workflows/       service-release.yml(本体) + サービスごとの薄い呼び出し元
 ```
-
 ## サービス一覧
 
 | サービス | 役割 | 外部からの入口 | DB |
 |---|---|---|---|
 | `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | CloudFront の HTTPS（Cognito 認証） | なし |
-| `ledger-service` | ユーザー管理(`/users/*`) + 台帳コア(`accounts`/`journal_entries`、gRPC `:9090`、ADR0006) | `/users/*` は CloudFront の HTTPS。gRPC は内部専用(未配線) | Aurora PostgreSQL専用クラスター |
-| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で`ledger-service`を集約(ADR0007, 0014) | CloudFront の HTTPS（Cognito 認証） | なし |
+| `ledger-service` | 台帳コア | HTTP はヘルスチェックのみ。gRPC は内部専用（未配線） | 専用 Aurora PostgreSQL |
+| `user-service` | プロフィール管理と参照時の認可 | CloudFront の HTTPS（Cognito 認証） | 専用 Aurora PostgreSQL |
+| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で `user-service` のプロフィールを集約 | CloudFront の HTTPS（Cognito 認証） | なし |
 | 業務サービス【案】 | 注文・契約を管理し、確定した取引を台帳に伝える | 未構成 | 未決 |
 | 決済連携【案】 | 外部決済の通知を検証し、業務上の取引と対応付ける | 未構成 | 未決 |
 | 利用権管理【案】 | 契約に基づく機能の利用可否を管理する | 未構成 | 未決 |

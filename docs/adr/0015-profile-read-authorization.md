@@ -17,7 +17,7 @@ review_by: "2026-12-31"
 
 - 自分のプロフィールは、誰でも読める。
 - 他人のプロフィールを読むには `users:read_any` の権限が要る。権限の判定には `pkg/authz`（Casbin）を使う。
-- 権限の割り当ては [policy.csv](../../services/ledger-service/internal/access/policy.csv) に置く。利用者は Cognito の `sub` で識別する。
+- 権限の割り当ては [policy.csv](../../services/user-service/internal/access/policy.csv) に置く。利用者は Cognito の `sub` で識別する。
 - 今は誰にも `users:read_any` を与えない。運用担当者のロールは、[Admin コンソールの設計案](../design/admin-console.md) で決める。
 - 読めないプロフィールには、存在しないプロフィールと同じ 404 を返す。403 を返すと、その ID が存在することを知らせてしまうため。
 

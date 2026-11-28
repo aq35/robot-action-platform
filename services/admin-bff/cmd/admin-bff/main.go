@@ -20,13 +20,13 @@ import (
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/graph"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/ledgerclient"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/reqctx"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/userclient"
 )
 
 // requestTimeout bounds the whole /query request (GraphQL resolution,
-// including its call to ledger-service). Must be longer than
-// ledgerclient.callTimeout, giving slack for admin-bff's own work.
+// including its call to user-service). Must be longer than
+// userclient.callTimeout, giving slack for admin-bff's own work.
 const requestTimeout = 8 * time.Second
 
 // withBearerToken stashes the raw Authorization header in context (for
@@ -60,9 +60,9 @@ func main() {
 	if region == "" || userPoolID == "" {
 		log.Fatal("COGNITO_REGION and COGNITO_USER_POOL_ID must be set")
 	}
-	ledgerServiceURL := os.Getenv("LEDGER_SERVICE_URL")
-	if ledgerServiceURL == "" {
-		log.Fatal("LEDGER_SERVICE_URL must be set")
+	userServiceURL := os.Getenv("USER_SERVICE_URL")
+	if userServiceURL == "" {
+		log.Fatal("USER_SERVICE_URL must be set")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -73,7 +73,7 @@ func main() {
 		log.Fatalf("failed to initialize JWT verifier: %v", err)
 	}
 
-	resolver := &graph.Resolver{LedgerClient: ledgerclient.New(ledgerServiceURL)}
+	resolver := &graph.Resolver{UserClient: userclient.New(userServiceURL)}
 	srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: resolver}))
 	srv.AddTransport(transport.Options{})
 	srv.AddTransport(transport.GET{})

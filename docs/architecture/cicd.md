@@ -30,10 +30,26 @@ covers:
 | --- | --- | --- |
 | [ci-&lt;service&gt;.yml](../../.github/workflows/service-release.yml) | そのサービスか `pkg/` の変更 | vet、単体テスト、ビルド、go.work を使わないビルド（[ADR 0018](../adr/0018-go-workspace-and-module-builds.md)）、Docker ビルド。`main` では ECR へ push |
 | [ci-pkg.yml](../../.github/workflows/ci-pkg.yml) | `pkg/` かサービスの Go コードの変更 | 共有ライブラリのテストと ADR 0011 のテスト |
-| [ci-ledger-integration.yml](../../.github/workflows/ci-ledger-integration.yml) | ledger-service か `pkg/` の変更 | Postgres を使う受け入れテストとギャップのテスト |
+| [ci-ledger-integration.yml](../../.github/workflows/ci-ledger-integration.yml) | ledger-service か `pkg/` の変更 | Postgres を使う台帳の受け入れテスト |
+| [ci-user-integration.yml](../../.github/workflows/ci-user-integration.yml) | user-service か `pkg/` の変更 | Postgres を使うプロフィール認可テスト |
 | [ci-infra.yml](../../.github/workflows/ci-infra.yml) | `infra/` と、テストが読むファイル（README など）の変更 | 型検査、ADR のテスト、cdk-nag のラチェット、合成 |
 | [ci-docs.yml](../../.github/workflows/ci-docs.yml) | すべての PR | 文書の規則、コードが指す文書と ADR、`covers`、生成物が最新か |
 
 各テストが確かめる文書の主張は [文書を確かめるテスト](fitness-functions.md) を参照する。
+
+プロフィールを分離するため、user-service に既存と同じ CDK 構成を適用した。
+cdk-nag の基準には、その構成で既知の指摘が複製された分を記録する。
+対象は CloudFront・ALB・ECS の監視設定、DB の監視とシークレット管理、CDK が生成するパイプラインの権限など。[基準ファイル](../../infra/test/nag-baseline.json)
+
+## プロフィール分離時のデプロイ順
+
+新しい GitHub Environment `user-service-deploy` に対象の OIDC ロール ARN を設定する。
+既存環境を更新する場合は、台帳のリリース承認を保留したまま次の順序で確認する。
+
+1. user-service の基盤とイメージを準備し、専用 DB のマイグレーションと API の準備完了を確認する。
+2. admin-bff の新しいタスク定義とイメージで、内部経路のプロフィール取得を確認する。直接呼ぶクライアントも新しい入口へ切り替える。
+3. [ADR 0019 の移行条件](../adr/0019-user-profile-service-boundary.md#移行条件)を満たすと確認してから、台帳のリリースを承認する。
+
+台帳の SQL マイグレーションがプロフィール行を検出したら、パイプラインを止めて移行を計画する。
 
 [全体アーキテクチャに戻る](README.md)

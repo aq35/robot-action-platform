@@ -37,7 +37,13 @@ export const SERVICES: ServiceConfig[] = [
     healthCheckPath: '/health/ready',
     database: { name: 'ledger_service' },
   },
-  { name: 'admin-bff', containerPort: 8080, healthCheckPath: '/health/ready', dependsOn: ['ledger-service'] },
+  {
+    name: 'user-service',
+    containerPort: 8080,
+    healthCheckPath: '/health/ready',
+    database: { name: 'user_service' },
+  },
+  { name: 'admin-bff', containerPort: 8080, healthCheckPath: '/health/ready', dependsOn: ['user-service'] },
 ];
 
 export interface ServiceStacks {

@@ -36,18 +36,18 @@ func (r *queryResolver) Me(ctx context.Context) (*model.Me, error) {
 		return me, nil
 	}
 
-	ledgerUser, err := r.LedgerClient.Me(ctx, token)
+	profile, err := r.UserClient.Me(ctx, token)
 	if err != nil {
-		// The ledger profile is supplementary; don't fail the whole query
+		// The user profile is supplementary; don't fail the whole query
 		// over it, but make the gap visible rather than hiding it silently.
-		fmt.Printf("ledgerclient.Me failed: %v\n", err)
+		fmt.Printf("userclient.Me failed: %v\n", err)
 		return me, nil
 	}
-	if ledgerUser != nil {
+	if profile != nil {
 		me.LedgerUser = &model.LedgerUser{
-			ID:          ledgerUser.ID,
-			DisplayName: &ledgerUser.DisplayName,
-			Status:      ledgerUser.Status,
+			ID:          profile.ID,
+			DisplayName: &profile.DisplayName,
+			Status:      profile.Status,
 		}
 	}
 

@@ -26,7 +26,7 @@ covers:
 
 | ADR | 残っている範囲 | 着手するきっかけ |
 | --- | --- | --- |
-| [0008](../adr/0008-global-expansion-readiness.md) | 【決定】業務日、個人情報の分離、リージョン複製 | 市場別の締め時刻、データの保管場所、追加リージョンがそれぞれ必要になったとき |
+| [0008](../adr/0008-global-expansion-readiness.md) | 【決定】業務日とリージョン複製 | 市場別の締め時刻や追加リージョンが必要になったとき |
 | [0009](../adr/0009-scheduling-and-i18n-readiness.md) | 【決定】スケジュール実行、多言語通知 | 定期実行や通知機能を作るとき |
 | [0010](../adr/0010-global-expansion-pitfalls.md) | 【決定】同意履歴、本人確認、CDN、祝日マスタ | 規約同意・本人確認・静的配信・営業日バッチの各機能を作るとき |
 
@@ -35,18 +35,18 @@ covers:
 - **CloudFront からの Authorization の転送が未検証**: 外からは CloudFront の HTTPS だけで入る（[ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md)）。`Authorization` をキャッシュキーに含めて転送させているが、実際に転送されることはデプロイしないと確かめられない。
 - **独自ドメインがなく、TLS の最低バージョンを指定できない**: 既定の `*.cloudfront.net` 証明書は古い TLS も受ける（cdk-nag の CFR4）。
 - **WAF とアクセスログがない**: CloudFront に WAF もアクセスログもない（cdk-nag の CFR2・CFR3）。
-- **VPC の中は HTTP（平文）**: CloudFront から内部 ALB、admin-bff から ledger-service の通信は、VPC 内を暗号化せずに流れる。
+- **VPC の中は HTTP（平文）**: CloudFront から内部 ALB、admin-bff から user-service の通信は、VPC 内を暗号化せずに流れる。
 - **台帳 gRPC の呼び出し元を制限していない**: `ledger-service` の `:9090` は公開 ALB に接続していないが、許可した内部サービスだけに絞る CDK 設定もない。業務サービスができた時点でネットワーク境界を実装する（[ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md)）。
-- **サービス間認証はエンドユーザーのトークン転送のみ**: `admin-bff → ledger-service` は呼び出し元ユーザーの Cognito トークンを転送する。ユーザーがいないバックグラウンド処理のための仕組みはない（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
+- **サービス間認証はエンドユーザーのトークン転送のみ**: `admin-bff → user-service` は呼び出し元ユーザーの Cognito トークンを転送する。ユーザーがいないバックグラウンド処理のための仕組みはない（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
 - **認可を使っているのは `/users/{id}` だけ**: ほかのエンドポイントは「有効な JWT か」しか見ていない。`/users/{id}` は本人か `users:read_any` を持つ人だけが読める（[ADR 0015](../adr/0015-profile-read-authorization.md)）。
 - **GraphQL Playground が `admin-bff` の `/` で有効**: 本番運用前に無効化を検討する（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
 
 ## データと台帳
 
-- **`users` テーブルで PII と台帳データが同居**: 多国展開やデータレジデンシーの要件が出た時点で分離を検討する（[ADR 0008](../adr/0008-global-expansion-readiness.md)）。
+- **台帳の所有者 ID とプロフィールの整合性**: 台帳はプロフィール DB を参照しない。口座を作る業務サービスを接続する前に、所有者の確認と退会時の扱いを決める。[ADR 0019](../adr/0019-user-profile-service-boundary.md)
 - **`business_date` 列がない**: `journal_entries` は `created_at` だけで、タイムゾーンを考慮した業務日付を持たない（[ADR 0008](../adr/0008-global-expansion-readiness.md)）。
 - **パーティションの自動作成がない**: `journal_entries` のパーティションは、移行実行時点の前後5か月分だけ。窓が切れる前に手動でマイグレーションを追加する。
-- **DB-per-service は専用クラスターのみ**: 2つ目の DB 利用サービスが出た時点で、共有クラスターと論理分離への切り替えを検討する（[ADR 0004](../adr/0004-ledger-service-database.md)）。
+- **DB-per-service は専用クラスターのみ**: 台帳とプロフィールは専用クラスターを持つ。費用と運用負担は [ADR 0019](../adr/0019-user-profile-service-boundary.md) の見直し条件で扱う。
 
 ## 冪等性と非同期処理
 

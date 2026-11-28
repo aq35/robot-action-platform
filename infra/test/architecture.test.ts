@@ -148,6 +148,27 @@ describe.each(['rolling', 'blueGreen'])('ADR 0014: インターネットから�
   });
 });
 
+describe('ADR 0019: プロフィールと台帳の所有境界', () => {
+  test('専用 DB を持ち、Admin のプロフィール参照は user-service へ送る', () => {
+    const { services } = build();
+    const ledger = services.find(({ config }) => config.name === 'ledger-service')!;
+    const user = services.find(({ config }) => config.name === 'user-service')!;
+    const admin = services.find(({ config }) => config.name === 'admin-bff')!;
+    Template.fromStack(ledger.database!).hasResourceProperties('AWS::RDS::DBCluster', {
+      DatabaseName: 'ledger_service',
+    });
+    Template.fromStack(user.database!).hasResourceProperties('AWS::RDS::DBCluster', {
+      DatabaseName: 'user_service',
+    });
+    const env = resourcesOf(Template.fromStack(admin.fargate), 'AWS::ECS::TaskDefinition')
+      .flatMap((resource) => resource.Properties?.ContainerDefinitions ?? [])
+      .flatMap((container: any) => container.Environment ?? []);
+    const serviceUrls = env.filter((entry: any) => entry.Name.endsWith('_SERVICE_URL'));
+    expect(serviceUrls.map((entry: any) => entry.Name)).toEqual(['USER_SERVICE_URL']);
+    expect(JSON.stringify(serviceUrls[0].Value)).toContain(`${user.fargate.stackName}:`);
+  });
+});
+
 describe('ADR 0017: 台帳のデータベースは削除から守る', () => {
   test('既定ではスタックを消しても DB が消えず、削除保護が有効', () => {
     const { services } = build();
@@ -174,6 +195,7 @@ describe('テスト環境と本番の Postgres を揃える', () => {
 
   test.each([
     '.github/workflows/ci-ledger-integration.yml',
+    '.github/workflows/ci-user-integration.yml',
     'README.md',
     'services/ledger-service/internal/testdb/testdb.go',
   ])('%s の postgres イメージが Aurora のバージョンと同じ', (file) => {

@@ -33,11 +33,11 @@ func newLedger(t *testing.T) ledger {
 	store := ledgercore.NewStore(pool)
 	ctx := context.Background()
 
-	payer, err := store.CreateAccount(ctx, testdb.CreateUser(t, pool, "end-user"), "JPY")
+	payer, err := store.CreateAccount(ctx, testdb.NewOwnerID(t, pool), "JPY")
 	if err != nil {
 		t.Fatal(err)
 	}
-	payee, err := store.CreateAccount(ctx, testdb.CreateUser(t, pool, "provider"), "JPY")
+	payee, err := store.CreateAccount(ctx, testdb.NewOwnerID(t, pool), "JPY")
 	if err != nil {
 		t.Fatal(err)
 	}
