@@ -2,18 +2,18 @@
 
 複数国展開・台帳システムを見据えた「極限の無停止」「完全なべき等性」のための実務知見をチェックリスト化したもの。各項目の実装状況を記録し、実装したら更新する。凡例: ✓ 対応済み / △ 部分対応・方針のみ / ✗ 未対応 / — 対象自体が未設計で評価不能。
 
-最終更新時点のスコア: **✓12 / △3 / ✗7 / —2**。Area 1・2は全項目対応済み。Area 3は台帳コア(`accounts`/`journal_entries`)の実装([ADR 0006](adr/0006-ledger-core-internal-only-boundary.md))に合わせて4/6対応。Area 4はOutboxの書き込み側のみ。Area 5・6は未着手。
+表の判定は項目ごとに確認する。設定済みでも、設計上の条件が残っている場合や障害時の挙動が未検証の場合は △ とする。
 
-## 1. API・クライアント境界(べき等性・無停止) — 全項目対応
+## 1. API・クライアント境界（冪等性・無停止）
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
-| べき等性キー仕様統一 | ✓ | `services/ledger-service/internal/ledgercore/post_journal_entry.go`の`claimIdempotencyKey`。キーは`idempotency_keys`テーブルに永続化、TTL(自動失効)は未設定 |
+| 冪等性キー仕様統一 | △ | キーは `idempotency_keys` に永続化。保持期間、期限後の再送の扱い、安全な削除方法は未設計 |
 | 並行リクエスト(In-Flight Collision)の挙動 | ✓ | 同一キーが`in_progress`中に2回目が来たら`codes.Aborted`を返す(リトライを促す)。「完了を待機して同じ結果を返す」方式は未実装 |
 | ペイロード不一致検知(Request Hash) | ✓ | SHA-256でリクエスト内容をハッシュ化し、同じキーでハッシュが違えば`codes.InvalidArgument` |
-| タイムアウト・リトライ予算の階層設計 | ✓ | `admin-bff`の`/query`(8秒) → `ledgerclient`(5秒) → `ledger-service`のHTTP(5秒)/gRPC(3秒)。リトライ嵐(Retry Storm)対策(サーキットブレーカー等)は未実装 |
+| タイムアウト・リトライ予算の階層設計 | △ | `admin-bff` の `/query` は8秒、HTTP クライアントと台帳 HTTP はともに5秒。応答に必要な余裕と再試行予算は未設計。台帳 gRPC の3秒は別経路 |
 
-## 2. アプリケーション・ランタイム(Go/ECSの無停止) — 全項目対応
+## 2. アプリケーション・ランタイム（Go/ECS の無停止）
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
@@ -29,7 +29,7 @@
 | 無停止マイグレーション規約(Expand&Contract, CONCURRENTLY, squawk) | △ | 方針はADR 0004に記載。CIでの危険DDL自動ブロック(squawk等)は未導入 |
 | lock_timeout / statement_timeout | ✓ | アプリの通常接続は`pgxpool`の`RuntimeParams`で`statement_timeout=5000ms`/`lock_timeout=2000ms`。マイグレーション実行時は接続文字列に`lock_timeout=2000ms`を付与し、本番クエリをブロックする前に失敗させる |
 | Read/Writeコネクションプールの分離 | ✗ | `infra/lib/database-stack.ts`は`writer`のみでreaderインスタンス自体が存在しない |
-| フェイルオーバー時の再接続設定 | ✓ | `pgxpool`の`MaxConnLifetime`(15分)/`MaxConnIdleTime`(5分)/`HealthCheckPeriod`(30秒、デフォルトの1分より短く)を明示的に設定([ADR 0005](adr/0005-db-client-and-connection-pooling.md)) |
+| フェイルオーバー時の再接続 | △ | 接続プールの寿命・アイドル時間・ヘルスチェック間隔は設定済み。ライター切り替え時の失敗と復旧時間は未検証。[ADR 0012](adr/0012-aurora-connection-lifetime.md) |
 | 肥大化防止(宣言的パーティショニング) | ✓ | `journal_entries`を`created_at`で月次パーティショニング。マイグレーション実行時点を基準に前後5ヶ月分のパーティションを作成。**パーティション自動作成バッチ(pg_partman等)は未実装** — 窓が切れる前に手動でマイグレーションを追加する必要がある |
 | 楽観/悲観ロック(デッドロック防止) | ✓ | `PostJournalEntry`が口座IDの昇順で`SELECT ... FOR UPDATE`し、2口座間の同時振込が逆順にロックすることを物理的に防ぐ |
 
@@ -59,6 +59,8 @@
 | メンテナンスウィンドウ分離(セル単位) | — | 単一リージョンのため対象外 |
 
 ## 新たに増えた既知のギャップ(Area 1・3・4実装に伴う)
+
+- **台帳 gRPC の呼び出し元制限**: ADR 0006 の実装状況として、内部用の `:9090` は公開 ALB に接続しておらず、許可した内部サービスだけに接続を制限する CDK 設定は未実装。
 
 - **`ledgercore`パッケージに自動テストがない**: `PostJournalEntry`のべき等性・ロック順序ロジックはPostgres接続が必要なため、ユニットテストでは検証できていない(実行環境にDockerが無く、testcontainers等でのDB統合テストが組めなかった)。
 - **In-Flight Collisionは「待機」ではなく「リトライ指示」**: 同時に同じIdempotency-Keyで呼ばれた場合、後発のリクエストは最初の処理の完了を待たずに`codes.Aborted`を返す。呼び出し元はリトライする必要がある。

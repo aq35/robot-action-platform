@@ -1,6 +1,9 @@
 # turbo-octo-funicular 全体アーキテクチャ
 
+現行サービスと将来候補の責務は [サービス一覧](service-catalog.md) を参照してください。
+
 プロジェクトの目的と提供範囲は [サービス群の共通要件](prd/global-service-platform.md) を参照してください。
+初期構成と市場を広げる際の判断基準は [世界展開を見据えた設計ルール](global-architecture.md) にまとめています。
 
 このドキュメントは [docs/adr/](adr/) にある決定事項(ADR 0001〜0011)を1枚に統合したものです。個々の決定の背景・理由はADR本文を参照してください。無停止・べき等性の観点での網羅的なチェックリストは [docs/reliability-checklist.md](reliability-checklist.md) を参照。
 

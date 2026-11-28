@@ -6,6 +6,7 @@
 
 - [信頼性と安全性](03-reliability-and-safety.md)
 - [ADR（アーキテクチャ決定記録）](architecture-decisions.md)
+- [PRD（プロダクト要件文書）](prd.md)
 - [gRPC（サービス間の遠隔呼び出し）](grpc.md)
 
 ## 画像の追加・差し替え
