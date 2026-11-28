@@ -8,3 +8,6 @@ services/**/*.test
 
 # Personal working notes, not project documentation
 命令書/
+
+# Python
+__pycache__/

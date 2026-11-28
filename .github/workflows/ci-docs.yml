@@ -1,11 +1,9 @@
 name: Docs check
 
+# Runs on every PR, not only docs changes: a code-only PR must still be
+# checked against the `covers` of the docs that describe that code.
 on:
   pull_request:
-    paths:
-      - 'docs/**'
-      - '.github/workflows/ci-docs.yml'
-      - '.github/scripts/check_docs.py'
 
 permissions:
   contents: read
@@ -17,5 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check docs against docs/guides/writing-docs.md
+      - name: Test the docs checker
+        run: python3 -m unittest discover -s .github/scripts
+      - name: Check docs (rules in docs/guides/docs-checks.md)
         run: python3 .github/scripts/check_docs.py "origin/${{ github.base_ref }}"

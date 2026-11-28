@@ -1,3 +1,11 @@
+---
+covers:
+  - .github/workflows/service-release.yml
+  - .github/workflows/ci-*.yml
+  - infra/lib/pipeline-stack.ts
+  - infra/lib/github-oidc-*.ts
+---
+
 # CI/CD とデプロイ
 
 【現行】サービスごとに、GitHub Actions がイメージを作り、CodePipeline がデプロイする。

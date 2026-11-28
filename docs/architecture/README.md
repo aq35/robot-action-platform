@@ -1,3 +1,9 @@
+---
+covers:
+  - infra/bin/infra.ts
+  - proto/**
+---
+
 # turbo-octo-funicular 全体アーキテクチャ
 
 【現行】今動いている構成をまとめる。

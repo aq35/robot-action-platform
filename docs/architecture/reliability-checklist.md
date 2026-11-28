@@ -1,3 +1,13 @@
+---
+covers:
+  - services/ledger-service/internal/db/**
+  - services/ledger-service/internal/ledgercore/**
+  - pkg/httpserver/**
+  - services/*/Dockerfile
+  - infra/lib/database-stack.ts
+  - infra/lib/services/fargate-service-stack.ts
+---
+
 # 無停止・冪等性 チェックリスト(6領域24項目)
 
 複数国展開・台帳システムを見据えた「極限の無停止」「完全な冪等性」のための実務知見をチェックリスト化したもの。各項目の実装状況を記録し、実装したら更新する。凡例: ✓ 対応済み / △ 部分対応・方針のみ / ✗ 未対応 / — 対象自体が未設計で評価不能。
@@ -17,7 +27,7 @@
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
-| Graceful Shutdownのシーケンス | ✓ | `pkg/httpserver.Run`: SIGTERM受信→readiness falseに→猶予期間待機→`srv.Shutdown`→クリーンアップ(DBプール・gRPCサーバーのクローズ)。ECSの`stopTimeout`は120秒(Fargate最大値)に設定 |
+| Graceful Shutdownのシーケンス | ✓ | [pkg/httpserver/run.go](../../pkg/httpserver/run.go) の `Run`: SIGTERM受信→readiness falseに→猶予期間待機→`srv.Shutdown`→クリーンアップ(DBプール・gRPCサーバーのクローズ)。ECSの`stopTimeout`は120秒(Fargate最大値)に設定 |
 | コンテナシグナル伝播(exec形式ENTRYPOINT) | ✓ | 3サービスとも`ENTRYPOINT ["/service"]` |
 | CPUスロットリング対策(automaxprocs) | ✓ | 3サービスとも`_ "go.uber.org/automaxprocs"`を`main`でblank import |
 | ヘルスチェック分離(Liveness/Readiness) | ✓ | `/health/live`(プロセスが生きているか)と`/health/ready`(トラフィックを受けてよいか)を分離。`ledger-service`のReadinessはDBへの2秒pingも含む。ALBのヘルスチェックは`/health/ready`を見る |
@@ -27,8 +37,8 @@
 | 項目 | 状況 | 備考 |
 |---|---|---|
 | 無停止マイグレーション規約(Expand&Contract, CONCURRENTLY, squawk) | △ | 方針はADR 0004に記載。CIでの危険DDL自動ブロック(squawk等)は未導入 |
-| lock_timeout / statement_timeout | ✓ | アプリの通常接続は`pgxpool`の`RuntimeParams`で`statement_timeout=5000ms`/`lock_timeout=2000ms`。マイグレーション実行時は接続文字列に`lock_timeout=2000ms`を付与し、本番クエリをブロックする前に失敗させる |
-| Read/Writeコネクションプールの分離 | ✗ | `infra/lib/database-stack.ts`は`writer`のみでreaderインスタンス自体が存在しない |
+| lock_timeout / statement_timeout | ✓ | アプリの通常接続は [db.go](../../services/ledger-service/internal/db/db.go) の`RuntimeParams`で`statement_timeout=5000ms`/`lock_timeout=2000ms`。マイグレーション実行時は接続文字列に`lock_timeout=2000ms`を付与し、本番クエリをブロックする前に失敗させる |
+| Read/Writeコネクションプールの分離 | ✗ | [database-stack.ts](../../infra/lib/database-stack.ts) は`writer`のみでreaderインスタンス自体が存在しない |
 | フェイルオーバー時の再接続 | △ | 接続プールの寿命・アイドル時間・ヘルスチェック間隔は設定済み。ライター切り替え時の失敗と復旧時間は未検証。[ADR 0012](../adr/0012-aurora-connection-lifetime.md) |
 | 肥大化防止(宣言的パーティショニング) | ✓ | `journal_entries`を`created_at`で月次パーティショニング。マイグレーション実行時点を基準に前後5ヶ月分のパーティションを作成。**パーティション自動作成バッチ(pg_partman等)は未実装** — 窓が切れる前に手動でマイグレーションを追加する必要がある |
 | 楽観/悲観ロック(デッドロック防止) | ✓ | `PostJournalEntry`が口座IDの昇順で`SELECT ... FOR UPDATE`し、2口座間の同時振込が逆順にロックすることを物理的に防ぐ |
@@ -37,7 +47,7 @@
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
-| Transactional Outboxパターン | △ | **書き込み側のみ実装**: `journal_entries`への記帳と同じトランザクションで`outbox_events`にINSERTする(`writeOutboxEvent`)。ポーリング/CDCでEventBridge等へ発行するワーカーは未実装 |
+| Transactional Outboxパターン | △ | **書き込み側のみ実装**: `journal_entries`への記帳と同じトランザクションで`outbox_events`にINSERTする([post_journal_entry.go](../../services/ledger-service/internal/ledgercore/post_journal_entry.go) の`writeOutboxEvent`)。ポーリング/CDCでEventBridge等へ発行するワーカーは未実装 |
 | コンシューマー側の完全べき等化 | ✗ | コンシューマー自体が存在しない |
 | 可視性タイムアウト・ハートビート延長 | ✗ | SQS等のキューを使っていない |
 | DLQ・Poison Pill隔離 | ✗ | 同上 |

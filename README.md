@@ -12,7 +12,7 @@
 - `pkg/` — サービス間で共有するGoライブラリ(`authmw`: Cognito JWT検証、`ledgerpb`: `proto/`から生成したgRPCコード)
 - `services/` — マイクロサービス本体(Go)。サービスごとに独立したGoモジュール。
   - `sample-service/` — Cognito認証付きのサンプルHTTP API(`/health`, `/me`)
-  - `ledger-service/` — 台帳システムの最初の一歩(ユーザー管理)。Aurora PostgreSQLを使用。公開HTTP API(`/health`, `/users/me`, `/users/{id}`)と、内部専用gRPC(`:9090`, 台帳のコア操作のスケルトン。[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md))
+  - `ledger-service/` — 台帳サービス。ユーザープロフィールの公開 HTTP API と、記帳・残高照会の内部専用 gRPC（`:9090`）を持つ。Aurora PostgreSQL を使用する（[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md)）
   - `admin-bff/` — 管理画面用のGraphQL BFF(`gqlgen`)。Cognitoトークンを素通しして`ledger-service`を呼び、集約する([ADR 0007](docs/adr/0007-admin-bff-graphql.md))
 - `infra/` — AWS CDK(TypeScript)。共有: `NetworkStack` / `AuthStack`(Cognito) / `AppConfigStack` / `GithubOidcProviderStack`。サービスごと(`infra/bin/infra.ts`の`services`配列): `EcrStack` / `GithubOidcRoleStack` / `FargateServiceStack` / `ServicePipelineStack` / (DBを持つ場合)`DatabaseStack` / (他サービスを呼ぶ場合)`dependsOn`で依存先のURLを自動注入
 - `docs/` — 文書。種類ごとのフォルダと読む順番は [docs/README.md](docs/README.md)

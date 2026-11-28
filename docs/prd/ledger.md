@@ -3,6 +3,7 @@ type: prd
 status: draft
 owner: プロジェクト保守担当
 created: "2026-11-28"
+review_by: "2026-12-31"
 ---
 
 # 台帳システムの要件

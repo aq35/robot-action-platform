@@ -4,7 +4,7 @@ status: draft
 owner: プロジェクト保守担当
 created: "2026-11-28"
 last_reviewed: null
-review_by: null
+review_by: "2026-12-31"
 ---
 
 # サービス群の共通要件
