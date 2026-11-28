@@ -95,6 +95,5 @@ docs/                    文書。全体の地図は docs/README.md
 | `ledger-service` | 台帳コア | HTTP はヘルスチェックのみ。gRPC は内部専用（未配線） | 専用 Aurora PostgreSQL |
 | `user-service` | プロフィール管理と参照時の認可 | CloudFront の HTTPS（Cognito 認証） | 専用 Aurora PostgreSQL |
 | `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で `user-service` のプロフィールを集約 | CloudFront の HTTPS（Cognito 認証） | なし |
-| 業務サービス【案】 | 注文・契約を管理し、確定した取引を台帳に伝える | 未構成 | 未決 |
-| 決済連携【案】 | 外部決済の通知を検証し、業務上の取引と対応付ける | 未構成 | 未決 |
-| 利用権管理【案】 | 契約に基づく機能の利用可否を管理する | 未構成 | 未決 |
+| 業務サービス【案】 | 注文と決済連携を同一サービス内のモジュールに置き、確定した取引を台帳へ渡す。[世界展開の設計](../design/global-expansion.md#初期検証で増やさないもの) | 未構成 | 未決 |
+| 利用権管理【案】 | 初期検証の対象外。独立サービス化は必要な業務が増えたときに判断する | 未構成 | 未決 |

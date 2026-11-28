@@ -21,8 +21,24 @@ covers:
 | [Admin の操作別認可が未実装](#境界と認証) | Admin から本番の取引・個人データを参照する機能の公開 | [Admin 初期版の完了条件](../design/admin-console.md#提供する機能) を確認する |
 | [台帳 gRPC の呼び出し元制限が未実装](#境界と認証) | 業務サービスからの本番記帳の開始 | [世界展開の台帳接続の完了条件](../design/global-expansion.md#2-台帳の内部-grpc) を確認する |
 | [GraphQL Playground が有効](#境界と認証) | 一般ユーザー向けサインアップの開放 | [ギャップのテスト](fitness-functions.md#既知のギャップ) が「解消した」と失敗することを確認し、テストを反転して残す |
+| [移行とデプロイの成果物が揃っていない](../adr/0027-compatible-database-releases.md) | 本番データを対象にするスキーマ変更 | 同一ダイジェストと新旧互換性を確認する |
+| [退会後の保持・削除と復元が未検証](../adr/0028-profile-erasure-and-retention.md) | 実データを扱う限定公開 | 削除・保持と復元後の再適用を確かめる |
+| [本番記帳の復旧が未検証](../adr/0026-ledger-recovery-readiness.md) | 実資金を扱う限定公開 | [段階別 Go / No-Go](../prd/global-service-platform.md#公開の-go--no-go) に証拠を残す |
 
 ## 承認済み・未実装の方針
+
+| 承認した範囲 | 未実装または未検証 |
+| --- | --- |
+| [0012](../adr/0012-aurora-connection-lifetime.md) | DB の停止・復帰とライター切り替えを実測していない |
+| [0014〜0018](../adr/README.md) | CloudFront 経由の認証は実環境で未検証。運用者の操作別認可と gRPC 経路の相関も未完了。削除保護の設定は復元の検証を代替しない |
+| [0020](../adr/0020-ledger-journal-authority.md) | DB ロール分離、資格情報の交換・失効、仕訳の復元照合、先行パーティション管理 |
+| [0021](../adr/0021-cross-service-delivery.md) | 受信側の重複排除、前提待ち、保持・再処理。外部返金指示は初期対象外 |
+| [0022](../adr/0022-ledger-caller-identity.md) | 台帳のサービス認証と操作・対象別認可、資格情報の緊急失効 |
+| [0023](../adr/0023-payment-flow-observability.md) | 分散トレース、業務指標と通知、公開経路の障害演習 |
+| [0024〜0025](../adr/README.md) | セル分割は条件成立まで対象外。月額課金で使う識別子の名前空間は業務フロー実装時に検証する |
+| [0026](../adr/0026-ledger-recovery-readiness.md) | RPO・RTO の合意、復元、照合、受付停止の演習 |
+| [0027](../adr/0027-compatible-database-releases.md) | 同一ダイジェストでの移行とデプロイ、旧新共存・切り戻しの試験 |
+| [0028](../adr/0028-profile-erasure-and-retention.md) | 保持・削除の記録、復元後の再適用、退会後の照会権限 |
 
 | ADR | 残っている範囲 | 着手するきっかけ |
 | --- | --- | --- |
@@ -37,7 +53,8 @@ covers:
 - **WAF とアクセスログがない**: CloudFront に WAF もアクセスログもない（cdk-nag の CFR2・CFR3）。
 - **VPC の中は HTTP（平文）**: CloudFront から内部 ALB、admin-bff から user-service の通信は、VPC 内を暗号化せずに流れる。
 - **台帳 gRPC の呼び出し元を制限していない**: `ledger-service` の `:9090` は公開 ALB に接続していないが、許可した内部サービスだけに絞る CDK 設定もない。業務サービスができた時点でネットワーク境界を実装する（[ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md)）。
-- **サービス間認証はエンドユーザーのトークン転送のみ**: `admin-bff → user-service` は呼び出し元ユーザーの Cognito トークンを転送する。ユーザーがいないバックグラウンド処理のための仕組みはない（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
+- **プロフィールの代理認証と台帳のサービス認証**。`admin-bff → user-service` は Cognito トークンを転送する。[ADR 0019](../adr/0019-user-profile-service-boundary.md)
+  台帳の gRPC にはサービス認証が未実装。[ADR 0022](../adr/0022-ledger-caller-identity.md)
 - **認可を使っているのは `/users/{id}` だけ**: ほかのエンドポイントは「有効な JWT か」しか見ていない。`/users/{id}` は本人か `users:read_any` を持つ人だけが読める（[ADR 0015](../adr/0015-profile-read-authorization.md)）。
 - **GraphQL Playground が `admin-bff` の `/` で有効**: 本番運用前に無効化を検討する（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
 
