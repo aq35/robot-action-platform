@@ -18,6 +18,8 @@ covers:
 3. ECRへのpush(EventBridge)がそのサービス専用CodePipelineを起動
 4. CodePipeline: Build(デプロイ用ファイル生成) → **Approve(手動承認)** → **Migrate**(DBを持つサービスのみ、`ecs run-task`でマイグレーション実行・完了待ち) → Deploy(ECSローリング or CodeDeploy Blue/Green、`-c deploymentStrategy`で切替)
 
+[ADR 0027](../adr/0027-compatible-database-releases.md)は移行とデプロイを同一の不変イメージダイジェストに固定すると決めているが、Migrateステージの実装(`infra/lib/pipeline-stack.ts`)は固定のタスク定義ARNを使っており、このイベントが指すイメージのダイジェストをまだ移行タスクへ渡していない(承認待ち中に別ビルドが`main`に入ると、移行と後続デプロイが異なる版を見る可能性が残る)。[既知のギャップ](known-gaps.md)を参照。
+
 ## 初回デプロイの順序（ブートストラップ）
 
 1. `GithubOidcProviderStack`(シングルトン)

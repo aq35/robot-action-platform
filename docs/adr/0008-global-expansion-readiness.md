@@ -11,7 +11,7 @@
 前提の確認(重要):
 
 - このリポジトリのIaCは **CDK(TypeScript)であり、Terraformではない**。「リージョン単位で複製できるモジュール」という原則は`infra/`(CDK)に読み替える。
-- **現状の`ledger-service`の`users`テーブルは、すでに個人情報(email, display_name)を保持している**([ADR 0004](0004-ledger-service-database.md))。ペーストが推奨する「台帳は個人情報を一切持たない(UUIDのみ)」という原則とは、現状は一致していない。
+- **(本ADR作成時点)**`ledger-service`の`users`テーブルは個人情報(email, display_name)を保持していた([ADR 0004](0004-ledger-service-database.md))。ペーストが推奨する「台帳は個人情報を一切持たない(UUIDのみ)」という原則とは、当時は一致していなかった。**[ADR 0019](0019-user-profile-service-boundary.md)でこの分離が実施され、現在は一致している**(下表を参照)。
 
 今の開発は日本単一・単一リージョン(`ap-northeast-1`)を前提にしており、複数国展開の具体的な要件はまだない。そのため、ここでは**原則を記録するだけ**にとどめ、実際の移行・実装は要件が発生してから行う。
 
@@ -29,11 +29,10 @@
 |---|---|---|
 | 勘定口座を「ユーザー×通貨」単位にする | ✓ 対応済み。`accounts`テーブルは`(owner_user_id, currency)`のUNIQUE制約を持つ([ADR 0006](0006-ledger-core-internal-only-boundary.md)) | — |
 | `journal_entries`に`business_date`(業務日付)列を持たせる | 未対応。`created_at`(UTC)のみで、タイムゾーンを考慮した業務日付列はまだない | 国・テナントごとのタイムゾーン要件が実際に出た時点で追加する |
-| **台帳(`ledger-service`)から個人情報を分離する** | 未対応。仕訳機能(`accounts`/`journal_entries`)を実装したが([ADR 0006](0006-ledger-core-internal-only-boundary.md))、`users`(PII)と同じDB・同じサービスに置いたままにした(意図的な判断) | 複数国でのデータレジデンシー要件が実際に発生した時点で、「個人情報を持つ`account-service`」と「UUIDのみで動く台帳コア」への分離を再検討する |
+| 台帳(`ledger-service`)から個人情報を分離する | ✓ 対応済み。[ADR 0019](0019-user-profile-service-boundary.md)で`user-service`(専用Aurora)に分離され、`ledger-service`は所有者を不透明なIDで参照するだけになった | — |
 | インフラ(CDK)をリージョン単位で複製可能にする | `infra/bin/infra.ts`は`ap-northeast-1`想定で変数化していない | 2カ国目のリージョンが実際に必要になった時点で、`env`(account/region)をサービス単位ではなく「セル」単位でパラメータ化する設計に見直す |
 | 決済アダプター・税計算の切り出し | 決済・税計算のロジック自体が未実装 | `transaction-service`やペイメント連携を実装するタイミングで、台帳本体にはハードコードしない方針を適用する |
 
 ## 影響
 
-- 「口座=ユーザー×通貨」はADR 0006の実装で対応済み。`business_date`列・PII分離・CDKのリージョン複製・決済/税計算の切り出しは引き続き未対応。
-- `ledger-service`のPII同居は既知の技術的負債として記録し、分離するかどうかは実際の要件(多国展開・データレジデンシー規制)が出た時点で再判断する。
+- 「口座=ユーザー×通貨」は[ADR 0006](0006-ledger-core-internal-only-boundary.md)の実装で、PII分離は[ADR 0019](0019-user-profile-service-boundary.md)で、それぞれ対応済み。`business_date`列・CDKのリージョン複製・決済/税計算の切り出しは引き続き未対応。

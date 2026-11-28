@@ -60,7 +60,7 @@ covers:
 
 ## データと台帳
 
-- **台帳の所有者 ID とプロフィールの整合性**: 台帳はプロフィール DB を参照しない。口座を作る業務サービスを接続する前に、所有者の確認と退会時の扱いを決める。[ADR 0019](../adr/0019-user-profile-service-boundary.md)
+- **台帳の所有者 ID とプロフィールの整合性**: 台帳はプロフィール DB を参照しない。口座を作る業務サービスを接続する前に、所有者の確認と退会時の扱いを決める。[ADR 0019](../adr/0019-user-profile-service-boundary.md)。退会・削除と保持区分の決定自体は[ADR 0028](../adr/0028-profile-erasure-and-retention.md)を参照(本行は「所有者IDの整合性確認」という実装前チェックが残っている旨の記録)。
 - **`business_date` 列がない**: `journal_entries` は `created_at` だけで、タイムゾーンを考慮した業務日付を持たない（[ADR 0008](../adr/0008-global-expansion-readiness.md)）。
 - **パーティションの自動作成がない**: `journal_entries` のパーティションは、移行実行時点の前後5か月分だけ。窓が切れる前に手動でマイグレーションを追加する。
 - **DB-per-service は専用クラスターのみ**: 台帳とプロフィールは専用クラスターを持つ。費用と運用負担は [ADR 0019](../adr/0019-user-profile-service-boundary.md) の見直し条件で扱う。

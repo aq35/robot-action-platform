@@ -46,6 +46,6 @@ cdk-nag の次の指摘は、[基準](../../infra/test/nag-baseline.json) に記
 ## 影響
 
 - [ADR 0007](0007-admin-bff-graphql.md) の「`LEDGER_SERVICE_URL` は公開 ALB を指す」は、この ADR で置き換える。
-- VPC の中の通信は HTTP（平文）のままである。VPC 内の通信を暗号化するかは、扱うデータが増えた時点で判断する。
+- VPC の中の通信は HTTP（平文）のままである。VPC 内の通信を暗号化するかは、扱うデータが増えた時点で判断する。[ADR 0022](0022-ledger-caller-identity.md) で台帳接続用のサービス資格情報を導入すると、その資格情報も同じ平文経路を流れる。実データ投入前にこの暗号化要件を再確認する。
 - `Authorization` が実際に CloudFront から ALB へ転送されることは、合成とテストでは確かめられない。最初のデプロイで確かめる。
 - 守れていることは [ADR 0014 のテスト](../architecture/fitness-functions.md#adr-の決定フィットネス関数) が確かめる。

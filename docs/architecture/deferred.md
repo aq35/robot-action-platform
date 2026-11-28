@@ -12,7 +12,7 @@
 | 一般ユーザー向けの BFF | user-service がプロフィールの公開 HTTP API を持つ。BFF を作っても、今は中継するだけになる | 業務サービスができ、利用者向けに複数のサービスを束ねる必要が出たとき | [ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md) |
 | JWT の失効をリクエストごとに確かめる | Admin の操作がまだない。毎回 DB を引くと JWT の利点を失う | Admin に書き込み操作を足すとき。トークンの有効期限を短くし、影響の大きい操作だけ失効を確かめる | [Admin コンソールの設計案](../design/admin-console.md) |
 | SMS の多要素認証 | MFA も SMS も使っていないので、SMS を悪用した高額請求の対象にならない | MFA を有効にするとき。SMS は使わず、認証アプリかパスキーにする | [auth-stack.ts](../../infra/lib/auth-stack.ts) |
-| ECS Service Connect | 今の Blue/Green デプロイ（CodeDeploy）と組み合わせられない | gRPC の呼び出し元ができ、デプロイ方式を見直すとき | [ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md) |
+| ECS Service Connect | 今の Blue/Green デプロイ（CodeDeploy）と組み合わせられない | gRPC の呼び出し元ができ、デプロイ方式を見直すとき。認証方式の比較候補の1つとして [ADR 0022](../adr/0022-ledger-caller-identity.md) の要件とあわせて検討する | [ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md) |
 
 ## 通信と gRPC
 

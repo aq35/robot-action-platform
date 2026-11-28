@@ -39,7 +39,7 @@
 
 | # | フィールド | 型 | 説明 |
 | ---: | --- | --- | --- |
-| 1 | `owner_user_id` | `string` | ledger-service's users.id |
+| 1 | `owner_user_id` | `string` | opaque user ID (from user-service, ADR 0019/0025) — not a foreign key |
 | 2 | `currency` | `string` | — |
 
 ### CreateAccountResponse

@@ -8,7 +8,9 @@
 
 ロール・権限・アクセス範囲が将来頻繁に増減する前提での認可(authorization)設計について実務知見を共有してもらった。核心は「コードにロール名(`if role == "admin"`)を書かない」「判定はpermission(操作名)単位で行い、どのロールにどのpermissionを与えるかは外部化する」こと。
 
-**前提の確認**: 現時点で`sample-service`/`ledger-service`/`admin-bff`はいずれも「有効なCognito JWTか(認証)」しか見ておらず、「誰が何をできるか(認可)」のロジック自体が存在しない(`ledger-service`の`/users/{id}`も、呼び出し元が本人かどうかのチェックすらしていない)。そのため、ここではまだ着手せず方針のみ記録する。
+**前提の確認(本ADR作成時点)**: 当時`sample-service`/`ledger-service`/`admin-bff`はいずれも「有効なCognito JWTか(認証)」しか見ておらず、「誰が何をできるか(認可)」のロジック自体が存在しなかった。`ledger-service`の`/users/{id}`も、呼び出し元が本人かどうかのチェックすらしていなかった。そのため、ここではまだ着手せず方針のみ記録した。
+
+**その後の状況**: [ADR 0019](0019-user-profile-service-boundary.md)でユーザー管理が`user-service`に分離された。[ADR 0015](0015-profile-read-authorization.md)で`/users/{id}`に`pkg/authz`が実際に適用された(詳細は0015参照)。
 
 ## 決定事項(将来、ロール・権限の差が必要になった時点で適用する)
 
@@ -29,5 +31,5 @@
 
 ## 影響
 
-- どのサービスもまだ`pkg/authz`を呼び出していない(全サービスが「認証済みなら誰でも同じ権限」のままのため)。実際に権限差が必要になった最初のPRで、各サービスのハンドラに`RequirePermission`を差し込み、ポリシーの永続化先(今はファイル/文字列)をDBやAppConfigに切り替える。
-- 現状の`ledger-service`の`/users/{id}`(本人以外も取得できる)は、認可の仕組みを実際に差し込むまでの既知の緩さとして扱う。
+- `user-service`の`GET /users/{id}`([ADR 0019](0019-user-profile-service-boundary.md)で`ledger-service`から分離)に`RequirePermission`を差し込んだ最初の適用例が[ADR 0015](0015-profile-read-authorization.md)。ポリシーは`services/user-service/internal/access/policy.csv`(ファイルadapter)に置く。
+- 他のサービス(`sample-service`/`admin-bff`/`ledger-service`本体)はまだ`pkg/authz`を呼び出していない。実際に権限差が必要になった最初のPRで、各サービスのハンドラに`RequirePermission`を差し込み、ポリシーの永続化先をDBやAppConfigに切り替える。

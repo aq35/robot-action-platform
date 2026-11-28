@@ -18,5 +18,6 @@
 
 ## 影響
 
-- 新しいサービスを追加する際は、`services/<name>/`に独立したGoモジュールを作り、`infra/lib/services/<name>-stack.ts`でECS/Fargate(またはLambda)スタックを定義し、`infra/lib/pipeline-stack.ts`の`AppStage`に追加する。
-- CodePipelineの初回デプロイ前に、AWSコンソールでGitHubとのCodeStar Connectionを手動作成し、そのARNを`cdk deploy -c connectionArn=<arn>`で渡す必要がある。
+- 以下の2点は現行では[ADR 0002](0002-cicd-hybrid-pipeline.md)・[ADR 0003](0003-per-service-pipeline.md)の構成に置き換わっている(当時の構想として記録のみ残す)。
+  - 新しいサービスの追加方法: 現行は`infra/lib/app.ts`の`SERVICES`に1行追加する([ADR 0003](0003-per-service-pipeline.md))。
+  - デプロイトリガー: 現行はCodeStar Connectionではなく、GitHub ActionsのOIDC認証によるECR pushをEventBridgeで検知する方式([ADR 0002](0002-cicd-hybrid-pipeline.md))。

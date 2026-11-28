@@ -38,7 +38,7 @@ message PostJournalEntryResponse {
 }
 
 message CreateAccountRequest {
-  string owner_user_id = 1; // ledger-service's users.id
+  string owner_user_id = 1; // opaque user ID (from user-service, ADR 0019/0025) — not a foreign key
   string currency = 2;
 }
 

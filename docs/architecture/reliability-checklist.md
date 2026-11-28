@@ -41,7 +41,7 @@ covers:
 | Read/Writeコネクションプールの分離 | ✗ | [database-stack.ts](../../infra/lib/database-stack.ts) は`writer`のみでreaderインスタンス自体が存在しない |
 | フェイルオーバー時の再接続 | △ | 接続プールの寿命・アイドル時間・ヘルスチェック間隔は設定済み。ライター切り替え時の失敗と復旧時間は未検証。[ADR 0012](../adr/0012-aurora-connection-lifetime.md) |
 | 肥大化防止(宣言的パーティショニング) | ✓ | `journal_entries`を`created_at`で月次パーティショニング。マイグレーション実行時点を基準に前後5ヶ月分のパーティションを作成。**パーティション自動作成バッチ(pg_partman等)は未実装** — 窓が切れる前に手動でマイグレーションを追加する必要がある |
-| 楽観/悲観ロック(デッドロック防止) | ✓ | `PostJournalEntry`が口座IDの昇順で`SELECT ... FOR UPDATE`し、2口座間の同時振込が逆順にロックすることを物理的に防ぐ |
+| 楽観/悲観ロック(デッドロック防止) | △ | `PostJournalEntry`は口座IDの昇順で`SELECT ... FOR UPDATE`する設計だが、A→BとB→Aを同時に行う逆向き振替のロック順序は未検証(既存の並行テストは同一キーの重複送信のみを検証)。[既知のギャップ](known-gaps.md#テスト) |
 
 ## 4. 非同期処理・イベント駆動(Outboxの冪等性)
 
