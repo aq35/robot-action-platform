@@ -26,6 +26,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v7
         with:
-          go-version-file: pkg/go.mod
+          go-version-file: go.work
       - run: go vet ./...
       - run: go test ./...
