@@ -12,6 +12,7 @@
 | 用語集トップ | `docs/assets/glossary-top.png` |
 | 信頼性と安全性 | `docs/assets/glossary-safety.gif` |
 | Git コマンド逆引き集 | `docs/assets/git-guide.png` |
+| 作業ブランチを初めて push する | `docs/assets/git-first-push.png` |
 
 1. 表の名前で画像を保存します。同じ拡張子なら上書きし、拡張子を変える場合は旧ファイルも同じ PR で削除します。
 2. 画像の変更を PR で `main` にマージします。Markdown の編集は不要です。

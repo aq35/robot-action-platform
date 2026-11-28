@@ -29,6 +29,12 @@ git push -u origin HEAD
 `path/to/file` は変更したファイルに置き換えます。
 GitHub で作業ブランチから `main` への PR を開きます。
 
+コミットメッセージの形式と例は [コミットメッセージの書き方](git-commit-messages.md) を参照してください。
+
+初回の push と追跡先の仕組みは [作業ブランチを初めて push する](git-first-push.md) を参照してください。
+
+コミット前の確認手順と差分画面の操作は [ステージ済み差分のレビュー](git-staged-review.md) を参照してください。
+
 ## 作業ブランチに最新の main を取り込む
 
 ```bash
