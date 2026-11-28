@@ -1,0 +1,40 @@
+name: Update docs images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-images-main
+
+jobs:
+  update-markdown:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Install image optimizers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends optipng jpegoptim gifsicle
+      - name: Optimize images and update Markdown
+        run: python3 .github/scripts/update_docs_images.py
+      - name: Commit and push optimized images and updated pages
+        run: |
+          git add -- docs/glossary/README.md docs/glossary/03-reliability-and-safety.md docs/guides/git-commands.md docs/guides/git-first-push.md
+          if [ -d docs/assets ]; then git add -u -- docs/assets; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'docs: optimize images and update embeds'
+          git push origin HEAD:main
