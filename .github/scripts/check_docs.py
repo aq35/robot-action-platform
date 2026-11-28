@@ -225,6 +225,40 @@ def check_relative_links():
     return errors
 
 
+CODE_SUFFIXES = (".go", ".ts", ".py", ".sql", ".proto", ".yml", ".yaml", ".csv")
+# Applied migrations are never edited (like accepted ADRs), so their comments may keep old paths.
+# The checker's own tests use made-up doc paths as fixtures.
+CODE_EXCLUDES = ("node_modules/", "cdk.out/", "/migrations/", "/.github/scripts/test_")
+DOC_PATH_RE = re.compile(r"docs/[A-Za-z0-9_./-]*[A-Za-z0-9_/]")
+ADR_NUMBER_RE = re.compile(r"\bADR ?(\d{4})\b|docs/adr/(\d{4})\b")
+
+
+def check_code_references():
+    """コードのコメントが指す文書と ADR が実在するかを確かめる（ADR へのリンクが切れたまま残らないように）。"""
+    errors = 0
+    adrs = {p.name[:4] for p in (ROOT / "docs/adr").glob("[0-9][0-9][0-9][0-9]-*.md")}
+    files = set(git("ls-files").split()) | untracked_files()
+    for path in sorted(files):
+        name = path.rsplit("/", 1)[-1]
+        if not (path.endswith(CODE_SUFFIXES) or name == "Dockerfile") or any(x in "/" + path for x in CODE_EXCLUDES):
+            continue
+        page = ROOT / path
+        if not page.is_file():
+            continue
+        for lineno, line in enumerate(page.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for ref in DOC_PATH_RE.findall(line):
+                if re.fullmatch(r"docs/adr/\d{4}", ref) or (ROOT / ref).exists():
+                    continue
+                print(f"::error file={path},line={lineno}::コードが指す文書が見つからない: {ref}")
+                errors += 1
+            for m in ADR_NUMBER_RE.finditer(line):
+                number = m[1] or m[2]
+                if number not in adrs:
+                    print(f"::error file={path},line={lineno}::コードが指す ADR {number} が存在しない")
+                    errors += 1
+    return errors
+
+
 def check_top_level():
     """docs/ 直下には地図の README.md だけを置く。"""
     errors = 0
@@ -361,7 +395,7 @@ def check_added_lines(base, terms, labels):
 
 def run(base, today=None):
     terms, labels = load_rules()
-    errors = check_relative_links() + check_top_level() + check_adr_statuses()
+    errors = check_relative_links() + check_top_level() + check_adr_statuses() + check_code_references()
     warnings = 0
     for e, w in (
         check_added_lines(base, terms, labels),

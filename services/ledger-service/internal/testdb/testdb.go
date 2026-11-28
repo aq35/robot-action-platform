@@ -2,7 +2,7 @@
 // database. Tests that use it are skipped unless LEDGER_TEST_DATABASE_URL is
 // set; CI sets it (.github/workflows/ci-ledger-integration.yml). Locally:
 //
-//	docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
+//	docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16.4
 //	export LEDGER_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable'
 //	go test ./...
 //

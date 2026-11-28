@@ -60,6 +60,15 @@ export class ServicePipelineStack extends cdk.Stack {
 
     const buildProject = new codebuild.PipelineProject(this, 'RenderDeploymentFiles', {
       environment: { buildImage: codebuild.LinuxBuildImage.STANDARD_7_0 },
+      // Explicit log group: CodeBuild's default one never expires and keeps costing.
+      logging: {
+        cloudWatch: {
+          logGroup: new logs.LogGroup(this, 'RenderDeploymentFilesLogs', {
+            retention: logs.RetentionDays.ONE_MONTH,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+          }),
+        },
+      },
       environmentVariables: isBlueGreen
         ? {
             TASK_FAMILY: { value: props.taskDefinition.family },
@@ -151,6 +160,15 @@ export class ServicePipelineStack extends cdk.Stack {
 
     const migrateProject = new codebuild.PipelineProject(this, 'RunMigration', {
       environment: { buildImage: codebuild.LinuxBuildImage.STANDARD_7_0 },
+      // Kept for a year: when the ledger schema changed is worth tracing back to.
+      logging: {
+        cloudWatch: {
+          logGroup: new logs.LogGroup(this, 'RunMigrationLogs', {
+            retention: logs.RetentionDays.ONE_YEAR,
+            removalPolicy: cdk.RemovalPolicy.DESTROY,
+          }),
+        },
+      },
       environmentVariables: {
         CLUSTER_ARN: { value: migration.cluster.clusterArn },
         TASK_DEFINITION_ARN: { value: props.taskDefinition.taskDefinitionArn },

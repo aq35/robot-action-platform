@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sync/atomic"
 	"time"
 
 	_ "go.uber.org/automaxprocs"
@@ -45,7 +46,7 @@ func databaseURL(forMigration bool) string {
 	q.Set("sslmode", "require")
 	if forMigration {
 		// Fail the migration fast instead of blocking production queries
-		// behind a DDL lock (docs/reliability-checklist.md Area 3).
+		// behind a DDL lock (docs/architecture/reliability-checklist.md Area 3).
 		q.Set("lock_timeout", "2000")
 	}
 	u.RawQuery = q.Encode()
@@ -102,11 +103,18 @@ func main() {
 	users := handler.NewUserStore(pool, enforcer)
 	store := ledgercore.NewStore(pool)
 
-	readiness := httpserver.NewReadiness(func() bool {
-		pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		return pool.Ping(pingCtx) == nil
-	})
+	// NOTE: readiness also requires the gRPC server to be serving. HTTP and gRPC
+	// share one task, so a dead gRPC server behind a healthy HTTP check would
+	// leave ECS routing to a task that cannot post entries.
+	var grpcServing atomic.Bool
+	readiness := httpserver.NewReadiness(
+		func() bool {
+			pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			return pool.Ping(pingCtx) == nil
+		},
+		grpcServing.Load,
+	)
 
 	timeout := httpserver.TimeoutMiddleware(httpRequestTimeout)
 
@@ -133,9 +141,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to listen on %s: %v", grpcAddr, err)
 	}
+	grpcServing.Store(true)
 	go func() {
 		log.Printf("ledger-service gRPC listening on %s", grpcAddr)
-		if err := grpcServer.Serve(lis); err != nil {
+		err := grpcServer.Serve(lis)
+		grpcServing.Store(false) // fail readiness so ECS replaces this task
+		if err != nil {
 			log.Printf("grpc server stopped: %v", err)
 		}
 	}()

@@ -113,7 +113,7 @@ func toGRPCError(err error) error {
 		// The caller should retry shortly rather than treat this as a
 		// permanent failure. A true "wait for the in-flight attempt to
 		// finish and return its result" mode is not implemented — see
-		// docs/reliability-checklist.md Area 1.
+		// docs/architecture/reliability-checklist.md Area 1.
 		return status.Error(codes.Aborted, err.Error())
 	default:
 		return status.Error(codes.Internal, "internal error")

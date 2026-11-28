@@ -23,7 +23,7 @@ const (
 	healthCheckPeriod = 30 * time.Second
 
 	// Applied as session defaults on every connection in the pool (part of
-	// the timeout hierarchy — see docs/reliability-checklist.md Area 3):
+	// the timeout hierarchy — see docs/architecture/reliability-checklist.md Area 3):
 	// a runaway query or a blocked lock fails fast instead of piling up.
 	statementTimeout = "5000" // ms
 	lockTimeout      = "2000" // ms

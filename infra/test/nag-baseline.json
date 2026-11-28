@@ -129,7 +129,6 @@
   "AwsSolutions-KMS5 @ Pipeline-admin-bff/Pipeline/ArtifactsBucketEncryptionKey/Resource",
   "AwsSolutions-KMS5 @ Pipeline-ledger-service/Pipeline/ArtifactsBucketEncryptionKey/Resource",
   "AwsSolutions-KMS5 @ Pipeline-sample-service/Pipeline/ArtifactsBucketEncryptionKey/Resource",
-  "AwsSolutions-RDS10 @ Database-ledger-service/Cluster/Resource",
   "AwsSolutions-RDS2 @ Database-ledger-service/Cluster/Resource",
   "AwsSolutions-RDS6 @ Database-ledger-service/Cluster/Resource",
   "AwsSolutions-S1 @ Pipeline-admin-bff/Pipeline/ArtifactsBucket/Resource",

@@ -249,5 +249,27 @@ class DocsCheckTest(unittest.TestCase):
         self.assertClean()
 
 
+    # --- コードが指す文書と ADR ---
+
+    def test_code_comment_pointing_to_missing_doc_is_error(self):
+        self.write("services/app/main.go", "package main\n\n// see docs/architecture/moved.md\n")
+        errors, _, out = self.check()
+        self.assertEqual(errors, 1)
+        self.assertIn("docs/architecture/moved.md", out)
+
+    def test_code_comment_with_existing_adr_passes(self):
+        self.write("services/app/main.go", "package main\n\n// see docs/adr/0001 and ADR 0002\n")
+        self.assertClean()
+
+    def test_code_comment_with_unknown_adr_number_is_error(self):
+        self.write("services/app/main.go", "package main\n\n// decided in ADR 0099\n")
+        errors, _, out = self.check()
+        self.assertEqual(errors, 1)
+        self.assertIn("0099", out)
+
+    def test_applied_migrations_are_not_checked(self):
+        self.write("services/app/migrations/0001_init.up.sql", "-- see docs/old-place.md\n")
+        self.assertClean()
+
 if __name__ == "__main__":
     unittest.main()

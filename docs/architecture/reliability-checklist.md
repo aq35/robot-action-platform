@@ -30,7 +30,7 @@ covers:
 | Graceful Shutdownのシーケンス | ✓ | [pkg/httpserver/run.go](../../pkg/httpserver/run.go) の `Run`: SIGTERM受信→readiness falseに→猶予期間待機→`srv.Shutdown`→クリーンアップ(DBプール・gRPCサーバーのクローズ)。ECSの`stopTimeout`は120秒(Fargate最大値)に設定 |
 | コンテナシグナル伝播(exec形式ENTRYPOINT) | ✓ | 3サービスとも`ENTRYPOINT ["/service"]` |
 | CPUスロットリング対策(automaxprocs) | ✓ | 3サービスとも`_ "go.uber.org/automaxprocs"`を`main`でblank import |
-| ヘルスチェック分離(Liveness/Readiness) | ✓ | `/health/live`(プロセスが生きているか)と`/health/ready`(トラフィックを受けてよいか)を分離。`ledger-service`のReadinessはDBへの2秒pingも含む。ALBのヘルスチェックは`/health/ready`を見る |
+| ヘルスチェック分離(Liveness/Readiness) | ✓ | `/health/live`(プロセスが生きているか)と`/health/ready`(トラフィックを受けてよいか)を分離。`ledger-service`のReadinessはDBへの2秒pingと、gRPCサーバーが動いていることも含む（[readiness のテスト](../../pkg/httpserver/readiness_test.go)）。ALBのヘルスチェックは`/health/ready`を見る |
 
 ## 3. データベース・台帳コア(Aurora PostgreSQLの無停止・整合性)
 
@@ -65,7 +65,7 @@ covers:
 | 項目 | 状況 | 備考 |
 |---|---|---|
 | 日次・リアルタイム突合(リコンシリエーション) | — | `journal_entries`はできたが、突合対象となる外部決済データ連携がまだ無い |
-| マルチリージョンDR(RPO/RTO) | ✗ | 単一リージョン(`ap-northeast-1`)。Auroraの自動バックアップはデフォルト有効だが、保持期間・PITR手順は未文書化 |
+| マルチリージョンDR(RPO/RTO) | ✗ | 単一リージョン(`ap-northeast-1`)。Auroraの自動バックアップはデフォルト有効だが、保持期間・PITR手順は未文書化。スタックを消しても DB は削除保護と最後のスナップショットで残る（[ADR 0017](../adr/0017-ledger-database-deletion-protection.md)） |
 | メンテナンスウィンドウ分離(セル単位) | — | 単一リージョンのため対象外 |
 
 未対応の項目の詳細は [既知のギャップ](known-gaps.md) にまとめている。

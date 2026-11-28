@@ -23,12 +23,12 @@ func requestHash(p PostJournalEntryParams) string {
 // PostJournalEntry records a double-entry transfer, guarded by
 // idempotencyKey: a retry with the same key and the same payload replays
 // the original result instead of posting twice; the same key with a
-// different payload is rejected (docs/reliability-checklist.md Area 1).
+// different payload is rejected (docs/architecture/reliability-checklist.md Area 1).
 //
 // Deadlock avoidance: the two accounts are locked in a fixed order (sorted
 // by id), regardless of which is debited and which is credited, so two
 // concurrent transfers between the same pair of accounts can never lock
-// them in opposite orders (docs/reliability-checklist.md Area 3).
+// them in opposite orders (docs/architecture/reliability-checklist.md Area 3).
 func (s *Store) PostJournalEntry(ctx context.Context, p PostJournalEntryParams) (string, error) {
 	if p.DebitAccountID == p.CreditAccountID {
 		return "", ErrSameAccount

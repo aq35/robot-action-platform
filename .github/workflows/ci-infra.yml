@@ -7,12 +7,20 @@ on:
       - ".github/workflows/ci-infra.yml"
       # The architecture tests read the ledger's gRPC port from here (ADR 0006).
       - "services/ledger-service/cmd/ledger-service/main.go"
+      # The Postgres-version test (infra/test/architecture.test.ts) compares the Aurora engine with these.
+      - "README.md"
+      - ".github/workflows/ci-ledger-integration.yml"
+      - "services/ledger-service/internal/testdb/testdb.go"
   push:
     branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/ci-infra.yml"
       - "services/ledger-service/cmd/ledger-service/main.go"
+      # The Postgres-version test (infra/test/architecture.test.ts) compares the Aurora engine with these.
+      - "README.md"
+      - ".github/workflows/ci-ledger-integration.yml"
+      - "services/ledger-service/internal/testdb/testdb.go"
 
 jobs:
   synth:

@@ -1,0 +1,12 @@
+# Service images are built with the repository root as context
+# (docker build -f services/<name>/Dockerfile .), but they only need pkg/ and
+# their own service directory. Everything else is excluded so infra/node_modules,
+# .git and docs are not sent to the Docker daemon on every build.
+# Allowlist: ignore everything, then re-include what the Dockerfiles COPY.
+*
+!pkg/
+!services/
+
+# Never needed inside an image.
+**/*_test.go
+**/.DS_Store

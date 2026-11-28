@@ -17,6 +17,12 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | 置き換え済み | 後続の ADR が判断全体を変更した |
 | 廃止 | 判断は適用されなくなった |
 
+## ADR にするもの
+
+- ADR にするのは、後から覆すコストが高い決定だけにする（サービスの境界、データの持ち方、認証、デプロイの形など）。
+- 細かい設定値の理由は、コードのコメントに書く。決定に由来するなら ADR 番号を添える。
+- 検討して今はやらないと決めたものは、見直すきっかけとともに [今はやらないこと](../architecture/deferred.md) に書く。
+
 ## 決定一覧
 
 | # | タイトル | 要点 | 状態 | 置き換え先 |
@@ -37,5 +43,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0014](0014-cloudfront-https-and-internal-alb.md) | CloudFront の HTTPS と内部 ALB | 外からは CloudFront の HTTPS だけで入る。ALB は内部専用、サービス間は内部 ALB を使う | 提案 | — |
 | [0015](0015-profile-read-authorization.md) | プロフィール参照の認可 | 他人のプロフィールは `users:read_any` が要る。読めないものは 404 | 提案 | — |
 | [0016](0016-request-id-and-structured-logs.md) | リクエスト ID と構造化ログ | `X-Request-Id` をサービス間で受け渡し、slog の JSON に必ず含める | 提案 | — |
+| [0017](0017-ledger-database-deletion-protection.md) | 台帳 DB の削除保護 | 既定で削除保護とスナップショット。使い捨ての環境だけ明示して外す | 提案 | — |
+| [0018](0018-go-workspace-and-module-builds.md) | go.work とモジュール単体のビルド | go.work はコミットし、CI で `GOWORK=off` のビルドも確かめる | 提案 | — |
 
 ADR を追加したら、この表に1行足す。

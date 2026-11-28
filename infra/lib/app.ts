@@ -63,6 +63,8 @@ export function buildApp(app: cdk.App, services: ServiceConfig[] = SERVICES): Se
     app.node.tryGetContext('deploymentStrategy') === 'blueGreen' ? 'blueGreen' : 'rolling';
   // cdk deploy -c manualApproval=false   (default: true)
   const requireManualApproval = app.node.tryGetContext('manualApproval') !== 'false';
+  // cdk deploy -c allowDatabaseDeletion=true   (default: false — see docs/adr/0017)
+  const allowDatabaseDeletion = app.node.tryGetContext('allowDatabaseDeletion') === 'true';
 
   const network = new NetworkStack(app, 'NetworkStack', { env });
 
@@ -102,6 +104,7 @@ export function buildApp(app: cdk.App, services: ServiceConfig[] = SERVICES): Se
           serviceName: svc.name,
           vpc: network.vpc,
           databaseName: svc.database.name,
+          allowDeletion: allowDatabaseDeletion,
         })
       : undefined;
 

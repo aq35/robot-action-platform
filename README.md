@@ -45,7 +45,7 @@ CDK の合成に成功すると `infra/cdk.out/` に CloudFormation テンプレ
 台帳の受け入れテストは Postgres を使います。Docker で起動してから実行します（未設定ならスキップされます）。
 
 ```sh
-docker run --rm -d --name ledger-test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
+docker run --rm -d --name ledger-test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16.4
 (cd services/ledger-service && LEDGER_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' go test ./...)
 (cd infra && npm test)
 ```

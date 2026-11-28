@@ -3,6 +3,7 @@ covers:
   - infra/test/**
   - pkg/authz/*_test.go
   - pkg/observability/*_test.go
+  - pkg/httpserver/*_test.go
   - services/ledger-service/internal/**/*_test.go
   - services/admin-bff/cmd/admin-bff/*_test.go
 ---
@@ -25,6 +26,10 @@ covers:
 | [ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md) 外からは CloudFront の HTTPS だけ | [architecture.test.ts](../../infra/test/architecture.test.ts) | 公開 ALB とインターネットからの入口がないこと。CloudFront が HTTPS に転送し、API をキャッシュしないこと。サービス間は内部 ALB を使うこと |
 | [ADR 0015](../adr/0015-profile-read-authorization.md) 他人のプロフィールは権限が要る | [users_authz_test.go](../../services/ledger-service/internal/handler/users_authz_test.go) | 他人のプロフィールは存在しないものと同じ 404 になり、権限があれば読めること。同梱のポリシーが誰にも権限を与えていないこと |
 | [ADR 0016](../adr/0016-request-id-and-structured-logs.md) リクエスト ID でつなぐ | [observability_test.go](../../pkg/observability/observability_test.go) | ID がログ・応答・HTTP と gRPC の呼び出しに受け渡されること。不正な ID は置き換えられること |
+| [ADR 0017](../adr/0017-ledger-database-deletion-protection.md) 台帳 DB を削除から守る | [architecture.test.ts](../../infra/test/architecture.test.ts) | 既定で削除保護が有効で、スタックを消してもスナップショットが残ること。明示したときだけ削除できること |
+| テスト用の Postgres と本番の版を揃える | [architecture.test.ts](../../infra/test/architecture.test.ts) | CI・README・テスト用の部品にある Postgres のイメージの版が、Aurora のエンジンの版と同じであること |
+| ログを無期限に残さない | [architecture.test.ts](../../infra/test/architecture.test.ts) | すべてのロググループに保持期間があり、CodeBuild が既定のロググループを使わないこと |
+| gRPC が止まったタスクに流さない | [readiness_test.go](../../pkg/httpserver/readiness_test.go) | readiness のチェックが1つでも失敗したら 503 を返すこと。ledger-service は gRPC の稼働をこのチェックに入れている |
 | AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
 
 ## 要件の受け入れ条件

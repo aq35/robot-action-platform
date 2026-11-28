@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { buildApp, ServiceStacks } from '../lib/app';
+import { POSTGRES_ENGINE_VERSION } from '../lib/database-stack';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -143,5 +144,55 @@ describe.each(['rolling', 'blueGreen'])('ADR 0014: インターネットから�
         expect(value).not.toMatch(/Distribution/);
       }
     }
+  });
+});
+
+describe('ADR 0017: 台帳のデータベースは削除から守る', () => {
+  test('既定ではスタックを消しても DB が消えず、削除保護が有効', () => {
+    const { services } = build();
+    const databases = services.filter((s) => s.database).map((s) => Template.fromStack(s.database!));
+    expect(databases.length).toBeGreaterThan(0);
+    for (const template of databases) {
+      const clusters = Object.values(template.findResources('AWS::RDS::DBCluster')) as any[];
+      expect(clusters).toHaveLength(1);
+      expect(clusters[0].Properties.DeletionProtection).toBe(true);
+      expect(clusters[0].DeletionPolicy).toBe('Snapshot');
+    }
+  });
+
+  test('明示的に許したときだけ削除できる（使い捨ての検証環境用）', () => {
+    const { services } = build({ allowDatabaseDeletion: 'true' });
+    const [cluster] = Object.values(Template.fromStack(services.find((s) => s.database)!.database!).findResources('AWS::RDS::DBCluster')) as any[];
+    expect(cluster.Properties.DeletionProtection).toBe(false);
+    expect(cluster.DeletionPolicy).toBe('Delete');
+  });
+});
+
+describe('テスト環境と本番の Postgres を揃える', () => {
+  const version = POSTGRES_ENGINE_VERSION.auroraPostgresFullVersion; // e.g. "16.4"
+
+  test.each([
+    '.github/workflows/ci-ledger-integration.yml',
+    'README.md',
+    'services/ledger-service/internal/testdb/testdb.go',
+  ])('%s の postgres イメージが Aurora のバージョンと同じ', (file) => {
+    const text = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
+    const images = [...text.matchAll(/postgres:(\d+(?:\.\d+)*)/g)].map((m) => m[1]);
+    expect(images.length).toBeGreaterThan(0);
+    expect(new Set(images)).toEqual(new Set([version]));
+  });
+});
+
+describe('ログを無期限に残さない', () => {
+  const { app } = build();
+
+  test.each(allTemplates(app))('%s: ロググループに保持期間がある', (_name, template) => {
+    const groups = resourcesOf(template, 'AWS::Logs::LogGroup');
+    expect(groups.filter((g) => g.Properties?.RetentionInDays === undefined)).toEqual([]);
+  });
+
+  test.each(allTemplates(app))('%s: CodeBuild が既定の（無期限の）ロググループを使わない', (_name, template) => {
+    const projects = resourcesOf(template, 'AWS::CodeBuild::Project');
+    expect(projects.filter((p) => !p.Properties?.LogsConfig?.CloudWatchLogs?.GroupName)).toEqual([]);
   });
 });
