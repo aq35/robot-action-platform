@@ -1,0 +1,12 @@
+# ledger-service authorization policy (Casbin, see pkg/authz and docs/adr/0011).
+# Subjects are Cognito `sub` values. Code asks only about permissions; who holds
+# them is decided here, so granting or revoking needs no code change.
+#
+#   p, role:<role>, <permission>      grant a permission to a role
+#   g, <cognito-sub>, role:<role>     give a user a role
+#
+# Permissions used by ledger-service:
+#   users:read_any   read any user's profile via GET /users/{id} (everyone may read their own)
+#
+# No one holds users:read_any yet: until an operator role is designed
+# (docs/design/admin-console.md), GET /users/{id} returns only the caller's own profile.

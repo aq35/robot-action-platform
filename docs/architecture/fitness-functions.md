@@ -2,6 +2,7 @@
 covers:
   - infra/test/**
   - pkg/authz/*_test.go
+  - pkg/observability/*_test.go
   - services/ledger-service/internal/**/*_test.go
   - services/admin-bff/cmd/admin-bff/*_test.go
 ---
@@ -21,6 +22,9 @@ covers:
 | [ADR 0003](../adr/0003-per-service-pipeline.md) 権限はサービスごと | [architecture.test.ts](../../infra/test/architecture.test.ts) | OIDC ロールが自分の GitHub Environment だけを信頼し、自分の ECR だけに push できること |
 | [ADR 0011](../adr/0011-authorization-permission-based.md) ロール名で判定しない | [adr0011_test.go](../../pkg/authz/adr0011_test.go) | Go のコードに、ロール名を比べる代表的な書き方（`role == "..."`、`HasRole(` など）がないこと。それ以外の書き方は検出できない |
 | [ADR 0011](../adr/0011-authorization-permission-based.md) のサンプルポリシー | [example_test.go](../../pkg/authz/example_test.go) | ADR の例が今の `authz` で動くこと（godoc にも表示される） |
+| [ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md) 外からは CloudFront の HTTPS だけ | [architecture.test.ts](../../infra/test/architecture.test.ts) | 公開 ALB とインターネットからの入口がないこと。CloudFront が HTTPS に転送し、API をキャッシュしないこと。サービス間は内部 ALB を使うこと |
+| [ADR 0015](../adr/0015-profile-read-authorization.md) 他人のプロフィールは権限が要る | [users_authz_test.go](../../services/ledger-service/internal/handler/users_authz_test.go) | 他人のプロフィールは存在しないものと同じ 404 になり、権限があれば読めること。同梱のポリシーが誰にも権限を与えていないこと |
+| [ADR 0016](../adr/0016-request-id-and-structured-logs.md) リクエスト ID でつなぐ | [observability_test.go](../../pkg/observability/observability_test.go) | ID がログ・応答・HTTP と gRPC の呼び出しに受け渡されること。不正な ID は置き換えられること |
 | AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
 
 ## 要件の受け入れ条件
@@ -39,7 +43,6 @@ covers:
 
 | ギャップ | テスト |
 | --- | --- |
-| プロフィール参照の認可が未実装 | [known_gaps_test.go](../../services/ledger-service/internal/handler/known_gaps_test.go) `TestKnownGap_AnyUsersProfileIsReadable` |
 | GraphQL Playground が有効 | [known_gaps_test.go](../../services/admin-bff/cmd/admin-bff/known_gaps_test.go) `TestKnownGap_PlaygroundIsServedAtRoot` |
 
 ## コードから生成する文書

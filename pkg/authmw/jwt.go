@@ -61,9 +61,15 @@ func RequireAuth(v *Verifier) func(http.Handler) http.Handler {
 				return
 			}
 
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), claimsKey, claims)))
+			next.ServeHTTP(w, r.WithContext(WithClaims(r.Context(), claims)))
 		})
 	}
+}
+
+// WithClaims returns a context carrying verified claims. RequireAuth uses it;
+// tests use it to act as a signed-in user without a real token.
+func WithClaims(ctx context.Context, claims jwt.MapClaims) context.Context {
+	return context.WithValue(ctx, claimsKey, claims)
 }
 
 func ClaimsFromContext(ctx context.Context) (jwt.MapClaims, bool) {

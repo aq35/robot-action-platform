@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
 )
 
 // callTimeout bounds this client's calls to ledger-service; it must be
@@ -43,6 +45,7 @@ func (c *Client) Me(ctx context.Context, bearerToken string) (*User, error) {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+bearerToken)
+	observability.Propagate(req) // same request_id in admin-bff and ledger-service logs
 
 	resp, err := c.http.Do(req)
 	if err != nil {

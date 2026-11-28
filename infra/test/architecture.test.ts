@@ -100,3 +100,48 @@ describe('ADR 0003: パイプラインと権限はサービスごとに分ける
     expect(resources[0]).not.toBe('*');
   });
 });
+
+describe.each(['rolling', 'blueGreen'])('ADR 0014: インターネットからは CloudFront の HTTPS だけで入る [%s]', (strategy) => {
+  const { app, services } = build({ deploymentStrategy: strategy });
+
+  test.each(allTemplates(app))('%s: インターネットに公開された ALB がない', (_name, template) => {
+    const schemes = resourcesOf(template, 'AWS::ElasticLoadBalancingV2::LoadBalancer').map((r) => r.Properties?.Scheme);
+    expect(schemes.filter((scheme) => scheme !== 'internal')).toEqual([]);
+  });
+
+  test.each(allTemplates(app))('%s: どのポートにもインターネットから届く入口がない', (_name, template) => {
+    expect(ingressRules(template).filter(isFromInternet)).toEqual([]);
+  });
+
+  test.each(services.map((s) => [s.config.name, s] as const))('%s: CloudFront が HTTPS に転送し、内部 ALB を VPC オリジンにする', (_name, svc) => {
+    const template = Template.fromStack(svc.fargate);
+    const [distribution] = resourcesOf(template, 'AWS::CloudFront::Distribution');
+    const behavior = distribution.Properties?.DistributionConfig?.DefaultCacheBehavior ?? {};
+    expect(behavior.ViewerProtocolPolicy).toBe('redirect-to-https');
+    expect(resourcesOf(template, 'AWS::CloudFront::VpcOrigin')).toHaveLength(1);
+  });
+
+  test.each(services.map((s) => [s.config.name, s] as const))('%s: API の応答を共有キャッシュに残さない', (_name, svc) => {
+    const [policy] = resourcesOf(Template.fromStack(svc.fargate), 'AWS::CloudFront::CachePolicy');
+    const config = policy.Properties?.CachePolicyConfig ?? {};
+    expect(config.DefaultTTL).toBe(0);
+    expect(config.ParametersInCacheKeyAndForwardedToOrigin?.HeadersConfig?.Headers).toContain('Authorization');
+  });
+
+  test('サービス間の呼び出しは内部 ALB の URL を使う（CloudFront を経由しない）', () => {
+    const callers = services.filter((s) => (s.config.dependsOn ?? []).length > 0);
+    expect(callers.length).toBeGreaterThan(0);
+    for (const caller of callers) {
+      const env = resourcesOf(Template.fromStack(caller.fargate), 'AWS::ECS::TaskDefinition')
+        .flatMap((r) => r.Properties?.ContainerDefinitions ?? [])
+        .flatMap((c: any) => c.Environment ?? [])
+        .filter((e: any) => e.Name.endsWith('_SERVICE_URL'));
+      expect(env.length).toBe(caller.config.dependsOn!.length);
+      for (const e of env) {
+        const value = JSON.stringify(e.Value);
+        expect(value).toMatch(/Alb[0-9A-F]+DNSName/);
+        expect(value).not.toMatch(/Distribution/);
+      }
+    }
+  });
+});

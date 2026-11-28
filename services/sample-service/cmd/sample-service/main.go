@@ -11,6 +11,7 @@ import (
 
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/sample-service/internal/handler"
 )
 
@@ -37,7 +38,7 @@ func main() {
 	mux.Handle("GET /me", authmw.RequireAuth(verifier)(http.HandlerFunc(handler.Me)))
 
 	addr := ":8080"
-	srv := &http.Server{Addr: addr, Handler: mux}
+	srv := &http.Server{Addr: addr, Handler: observability.Middleware(observability.NewLogger("sample-service"))(mux)}
 	log.Printf("sample-service listening on %s", addr)
 	if err := httpserver.Run(srv, readiness, 10*time.Second, 20*time.Second, nil); err != nil {
 		log.Fatal(err)

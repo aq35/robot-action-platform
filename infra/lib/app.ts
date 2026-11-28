@@ -119,7 +119,8 @@ export function buildApp(app: cdk.App, services: ServiceConfig[] = SERVICES): Se
       if (!dep) {
         throw new Error(`${svc.name} depends on "${depName}", which must come earlier in the services array`);
       }
-      containerEnvironment[serviceUrlEnvVarName(depName)] = dep.serviceUrl;
+      // Internal ALB URL: service-to-service calls stay inside the VPC (docs/adr/0014).
+    containerEnvironment[serviceUrlEnvVarName(depName)] = dep.internalUrl;
     }
 
     const containerSecrets = databaseStack

@@ -1,4 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
@@ -23,10 +25,11 @@ export interface FargateServiceStackProps extends cdk.StackProps {
 }
 
 /**
- * A reusable "one always-on HTTP service" shape: ECS/Fargate behind an ALB,
- * with the image kept up to date by that service's own release pipeline
- * (see ServicePipelineStack), not by this stack. Instantiate one of these
- * (plus Ecr/GithubOidcRole/ServicePipeline stacks) per microservice.
+ * A reusable "one always-on HTTP service" shape: ECS/Fargate behind an
+ * internal ALB, reached from the internet only through CloudFront over HTTPS
+ * (docs/adr/0014). The image is kept up to date by that service's own release
+ * pipeline (see ServicePipelineStack), not by this stack. Instantiate one of
+ * these (plus Ecr/GithubOidcRole/ServicePipeline stacks) per microservice.
  */
 export class FargateServiceStack extends cdk.Stack {
   public readonly service: ecs.FargateService;
@@ -37,7 +40,10 @@ export class FargateServiceStack extends cdk.Stack {
   public readonly memoryLimitMiB: number;
   public readonly securityGroup: ec2.SecurityGroup;
   public readonly cluster: ecs.Cluster;
-  public readonly serviceUrl: string;
+  /** HTTPS URL for clients on the internet (CloudFront). */
+  public readonly publicUrl: string;
+  /** HTTP URL of the internal ALB, for other services inside the VPC. */
+  public readonly internalUrl: string;
 
   constructor(scope: Construct, id: string, props: FargateServiceStackProps) {
     super(scope, id, props);
@@ -89,10 +95,15 @@ export class FargateServiceStack extends cdk.Stack {
       },
     });
 
+    // Internal: not reachable from the internet. CloudFront reaches it through a
+    // VPC origin, and other services call it inside the VPC (docs/adr/0014).
     const alb = new elbv2.ApplicationLoadBalancer(this, 'Alb', {
       vpc: props.vpc,
-      internetFacing: true,
+      internetFacing: false,
     });
+    // CloudFront's VPC origin connects from network interfaces inside this VPC,
+    // as do the other services, so the VPC CIDR is the whole set of callers.
+    const fromVpc = ec2.Peer.ipv4(props.vpc.vpcCidrBlock);
 
     const healthCheck: elbv2.HealthCheck = {
       path: props.healthCheckPath,
@@ -100,7 +111,8 @@ export class FargateServiceStack extends cdk.Stack {
     };
 
     if (!isBlueGreen) {
-      const listener = alb.addListener('Listener', { port: 80, open: true });
+      const listener = alb.addListener('Listener', { port: 80, open: false });
+      listener.connections.allowFrom(fromVpc, ec2.Port.tcp(80), 'CloudFront VPC origin and in-VPC services');
       listener.addTargets('Target', {
         port: props.containerPort,
         protocol: elbv2.ApplicationProtocol.HTTP,
@@ -127,7 +139,7 @@ export class FargateServiceStack extends cdk.Stack {
       // default action to green during a deployment, then back if it rolls back.
       const prodListener = alb.addListener('ProdListener', {
         port: 80,
-        open: true,
+        open: false,
         defaultAction: elbv2.ListenerAction.forward([blueTargetGroup]),
       });
       // CodeDeploy routes a slice of "test" traffic to the new (green) task set
@@ -135,9 +147,12 @@ export class FargateServiceStack extends cdk.Stack {
       const testListener = alb.addListener('TestListener', {
         port: 8081,
         protocol: elbv2.ApplicationProtocol.HTTP,
-        open: true,
+        open: false,
         defaultAction: elbv2.ListenerAction.forward([greenTargetGroup]),
       });
+
+      prodListener.connections.allowFrom(fromVpc, ec2.Port.tcp(80), 'CloudFront VPC origin and in-VPC services');
+      testListener.connections.allowFrom(fromVpc, ec2.Port.tcp(8081), 'CodeDeploy test traffic from inside the VPC');
 
       blueTargetGroup.addTarget(this.service);
 
@@ -153,7 +168,34 @@ export class FargateServiceStack extends cdk.Stack {
       });
     }
 
-    this.serviceUrl = `http://${alb.loadBalancerDnsName}`;
-    new cdk.CfnOutput(this, 'ServiceUrl', { value: this.serviceUrl });
+    // APIs must never be served from a shared cache. Authorization is part of
+    // the cache key (which also makes CloudFront forward it to the origin), and
+    // the default TTL is 0, so responses without Cache-Control are not cached.
+    const apiCachePolicy = new cloudfront.CachePolicy(this, 'ApiCachePolicy', {
+      minTtl: cdk.Duration.seconds(0),
+      defaultTtl: cdk.Duration.seconds(0),
+      maxTtl: cdk.Duration.seconds(1),
+      headerBehavior: cloudfront.CacheHeaderBehavior.allowList('Authorization'),
+      queryStringBehavior: cloudfront.CacheQueryStringBehavior.all(),
+      cookieBehavior: cloudfront.CacheCookieBehavior.none(),
+    });
+
+    const distribution = new cloudfront.Distribution(this, 'Distribution', {
+      comment: `${props.serviceName} (HTTPS in front of the internal ALB)`,
+      defaultBehavior: {
+        origin: origins.VpcOrigin.withApplicationLoadBalancer(alb, {
+          protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
+        }),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+        cachePolicy: apiCachePolicy,
+        originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      },
+    });
+
+    this.publicUrl = `https://${distribution.distributionDomainName}`;
+    this.internalUrl = `http://${alb.loadBalancerDnsName}`;
+    new cdk.CfnOutput(this, 'PublicUrl', { value: this.publicUrl });
+    new cdk.CfnOutput(this, 'InternalUrl', { value: this.internalUrl });
   }
 }

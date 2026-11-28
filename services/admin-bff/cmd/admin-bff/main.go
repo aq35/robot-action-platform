@@ -18,6 +18,7 @@ import (
 
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/graph"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/ledgerclient"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/reqctx"
@@ -85,7 +86,7 @@ func main() {
 	query := httpserver.TimeoutMiddleware(requestTimeout)(withBearerToken(authmw.RequireAuth(verifier)(srv)))
 
 	addr := ":8080"
-	httpSrv := &http.Server{Addr: addr, Handler: routes(readiness, query)}
+	httpSrv := &http.Server{Addr: addr, Handler: observability.Middleware(observability.NewLogger("admin-bff"))(routes(readiness, query))}
 	log.Printf("admin-bff listening on %s", addr)
 	if err := httpserver.Run(httpSrv, readiness, 10*time.Second, 20*time.Second, nil); err != nil {
 		log.Fatal(err)

@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authz"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/access"
 )
 
 type User struct {
@@ -23,11 +25,12 @@ type User struct {
 }
 
 type UserStore struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	enforcer *authz.Enforcer
 }
 
-func NewUserStore(pool *pgxpool.Pool) *UserStore {
-	return &UserStore{pool: pool}
+func NewUserStore(pool *pgxpool.Pool, enforcer *authz.Enforcer) *UserStore {
+	return &UserStore{pool: pool, enforcer: enforcer}
 }
 
 const userColumns = "id, cognito_sub, email, display_name, status, created_at, updated_at"
@@ -132,8 +135,16 @@ func (s *UserStore) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, u)
 }
 
-// GetByID returns a user profile by its internal id.
+// GetByID returns a user profile by its internal id. Callers may read their
+// own profile; reading anyone else's needs the users:read_any permission
+// (docs/adr/0015). A profile the caller may not read answers 404, the same as
+// a missing one, so the endpoint does not reveal which ids exist.
 func (s *UserStore) GetByID(w http.ResponseWriter, r *http.Request) {
+	sub, ok := currentSub(r)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	id := r.PathValue("id")
 
 	row := s.pool.QueryRow(r.Context(), `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
@@ -145,6 +156,17 @@ func (s *UserStore) GetByID(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "failed to fetch user", http.StatusInternalServerError)
 		return
+	}
+	if u.CognitoSub != sub {
+		allowed, err := s.enforcer.Can(r.Context(), sub, access.ReadAnyProfile, "")
+		if err != nil {
+			http.Error(w, "failed to authorize", http.StatusInternalServerError)
+			return
+		}
+		if !allowed {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, u)
 }

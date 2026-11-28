@@ -16,6 +16,8 @@ import (
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/ledgerpb"
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/access"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/db"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/grpcserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/ledger-service/internal/handler"
@@ -93,7 +95,11 @@ func main() {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
 
-	users := handler.NewUserStore(pool)
+	enforcer, err := access.NewEnforcer()
+	if err != nil {
+		log.Fatalf("failed to load authorization policy: %v", err)
+	}
+	users := handler.NewUserStore(pool, enforcer)
 	store := ledgercore.NewStore(pool)
 
 	readiness := httpserver.NewReadiness(func() bool {
@@ -116,7 +122,11 @@ func main() {
 	// port from the public HTTP API above. Nothing currently restricts who
 	// can reach it at the network level — that's done at the infra layer
 	// (security group / internal listener) once something actually calls it.
-	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(timeoutInterceptor(grpcRequestTimeout)))
+	logger := observability.NewLogger("ledger-service")
+	grpcServer := grpc.NewServer(grpc.ChainUnaryInterceptor(
+		observability.UnaryServerInterceptor(logger),
+		timeoutInterceptor(grpcRequestTimeout),
+	))
 	ledgerpb.RegisterLedgerServiceServer(grpcServer, grpcserver.New(store))
 	grpcAddr := ":9090"
 	lis, err := net.Listen("tcp", grpcAddr)
@@ -131,7 +141,7 @@ func main() {
 	}()
 
 	addr := ":8080"
-	httpSrv := &http.Server{Addr: addr, Handler: mux}
+	httpSrv := &http.Server{Addr: addr, Handler: observability.Middleware(logger)(mux)}
 	log.Printf("ledger-service listening on %s", addr)
 	err = httpserver.Run(httpSrv, readiness, 10*time.Second, 20*time.Second, func() {
 		grpcServer.GracefulStop()

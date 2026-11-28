@@ -1,6 +1,7 @@
 ---
 covers:
-  - infra/bin/infra.ts
+  - infra/lib/app.ts
+  - infra/lib/services/fargate-service-stack.ts
   - proto/**
 ---
 
@@ -45,7 +46,11 @@ flowchart TB
     end
     EB --> CP
 
+    User[利用者] -->|HTTPS| CF["CloudFront<br/>サービスごとに1つ (ADR0014)"]
+    CF -->|VPC オリジン| ALB
+
     subgraph VPC[VPC - ap-northeast-1]
+        ALB["内部 ALB<br/>サービスごとに1つ"] --> ECS
         subgraph ECS[ECS Fargate]
             S1["sample-service<br/>/health /me"]
             S2["ledger-service<br/>/health /users/*<br/>:9090 gRPC（呼び出し経路未構成）"]
@@ -59,7 +64,7 @@ flowchart TB
     S1 -.->|JWT検証| Cognito[Amazon Cognito User Pool]
     S2 -.->|JWT検証| Cognito
     S3 -.->|JWT検証| Cognito
-    S3 -->|Bearerトークンを転送| S2
+    S3 -->|内部 ALB 経由でトークンを転送| S2
 
     AppConfig[AWS AppConfig<br/>土台のみ、フラグ未定義]
 ```
@@ -68,23 +73,23 @@ flowchart TB
 
 ```
 proto/                  サービス間のgRPC契約(.proto)
-pkg/                     共有Goライブラリ: authmw(Cognito JWT検証), ledgerpb(protoから生成)
+pkg/                     共有Goライブラリ: authmw(JWT検証), authz(認可), httpserver, observability(リクエストID・ログ), ledgerpb(protoから生成)
 services/
   sample-service/        最初のサンプルAPI
   ledger-service/        ユーザー管理と台帳コア + Aurora PostgreSQL
   admin-bff/              管理画面用GraphQL BFF
-infra/                   AWS CDK(TypeScript)。bin/infra.ts の services配列でサービスを追加
+infra/                   AWS CDK(TypeScript)。lib/app.ts の SERVICES でサービスを追加
 docs/                    文書。全体の地図は docs/README.md
 .github/workflows/       service-release.yml(本体) + サービスごとの薄い呼び出し元
 ```
 
 ## サービス一覧
 
-| サービス | 役割 | 外部公開 | DB |
+| サービス | 役割 | 外部からの入口 | DB |
 |---|---|---|---|
-| `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | ○(Cognito認証) | なし |
-| `ledger-service` | ユーザー管理(`/users/*`) + 台帳コア(`accounts`/`journal_entries`、gRPC `:9090`、ADR0006) | `/users/*`は○、gRPCは内部専用(未配線) | Aurora PostgreSQL専用クラスター |
-| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして`ledger-service`を集約(ADR0007) | ○(Cognito認証) | なし |
+| `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | CloudFront の HTTPS（Cognito 認証） | なし |
+| `ledger-service` | ユーザー管理(`/users/*`) + 台帳コア(`accounts`/`journal_entries`、gRPC `:9090`、ADR0006) | `/users/*` は CloudFront の HTTPS。gRPC は内部専用(未配線) | Aurora PostgreSQL専用クラスター |
+| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で`ledger-service`を集約(ADR0007, 0014) | CloudFront の HTTPS（Cognito 認証） | なし |
 | 業務サービス【案】 | 注文・契約を管理し、確定した取引を台帳に伝える | 未構成 | 未決 |
 | 決済連携【案】 | 外部決済の通知を検証し、業務上の取引と対応付ける | 未構成 | 未決 |
 | 利用権管理【案】 | 契約に基づく機能の利用可否を管理する | 未構成 | 未決 |
