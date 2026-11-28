@@ -71,6 +71,7 @@ export class ServicePipelineStack extends cdk.Stack {
       },
       environmentVariables: isBlueGreen
         ? {
+            REPOSITORY_URI: { value: props.ecrRepository.repositoryUri },
             TASK_FAMILY: { value: props.taskDefinition.family },
             TASK_CPU: { value: String(props.taskCpu) },
             TASK_MEMORY: { value: String(props.taskMemoryLimitMiB) },
@@ -81,7 +82,7 @@ export class ServicePipelineStack extends cdk.Stack {
               Object.entries(containerEnvironment).map(([key, value]) => [key, { value }]),
             ),
           }
-        : undefined,
+        : { REPOSITORY_URI: { value: props.ecrRepository.repositoryUri } },
       buildSpec: codebuild.BuildSpec.fromObject(
         isBlueGreen
           ? blueGreenBuildSpec(props.serviceName, props.containerPort, Object.keys(containerEnvironment))
@@ -139,7 +140,7 @@ export class ServicePipelineStack extends cdk.Stack {
     if (props.migration) {
       stages.push({
         stageName: 'Migrate',
-        actions: [this.createMigrateAction(props, props.migration, sourceOutput)],
+        actions: [this.createMigrateAction(props, props.migration, buildOutput)],
       });
     }
 
@@ -154,9 +155,15 @@ export class ServicePipelineStack extends cdk.Stack {
   private createMigrateAction(
     props: ServicePipelineStackProps,
     migration: MigrationConfig,
-    sourceOutput: codepipeline.Artifact,
+    buildOutput: codepipeline.Artifact,
   ): actions.CodeBuildAction {
     const subnetIds = migration.vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds;
+    const family = `${props.taskDefinition.family}-migration`;
+    const migrationDefinitionArn = this.formatArn({
+      service: 'ecs',
+      resource: 'task-definition',
+      resourceName: `${family}:*`,
+    });
 
     const migrateProject = new codebuild.PipelineProject(this, 'RunMigration', {
       environment: { buildImage: codebuild.LinuxBuildImage.STANDARD_7_0 },
@@ -172,6 +179,7 @@ export class ServicePipelineStack extends cdk.Stack {
       environmentVariables: {
         CLUSTER_ARN: { value: migration.cluster.clusterArn },
         TASK_DEFINITION_ARN: { value: props.taskDefinition.taskDefinitionArn },
+        MIGRATION_TASK_FAMILY: { value: family },
         CONTAINER_NAME: { value: props.serviceName },
         SUBNET_IDS: { value: cdk.Fn.join(',', subnetIds) },
         SECURITY_GROUP_ID: { value: migration.securityGroup.securityGroupId },
@@ -181,9 +189,20 @@ export class ServicePipelineStack extends cdk.Stack {
         phases: {
           build: {
             commands: [
+              'IMAGE_URI=$(cat pinned-image.txt)',
+              'echo "Migration image: $IMAGE_URI"',
+              'aws ecs describe-task-definition --task-definition "$TASK_DEFINITION_ARN" --query taskDefinition --output json > source-task.json',
+              `jq --arg image "$IMAGE_URI" --arg name "$CONTAINER_NAME" --arg family "$MIGRATION_TASK_FAMILY" '
+                {family: $family, networkMode, requiresCompatibilities, cpu, memory, executionRoleArn,
+                 taskRoleArn, containerDefinitions, volumes, runtimePlatform, ephemeralStorage}
+                | with_entries(select(.value != null))
+                | if ([.containerDefinitions[] | select(.name == $name)] | length) != 1 then error("migration container missing")
+                  else (.containerDefinitions[] | select(.name == $name) | .image) = $image end
+              ' source-task.json > migration-task.json`,
+              'MIGRATION_TASK_ARN=$(aws ecs register-task-definition --cli-input-json file://migration-task.json --query taskDefinition.taskDefinitionArn --output text)',
               'TASK_ARN=$(aws ecs run-task' +
                 ' --cluster "$CLUSTER_ARN"' +
-                ' --task-definition "$TASK_DEFINITION_ARN"' +
+                ' --task-definition "$MIGRATION_TASK_ARN"' +
                 ' --launch-type FARGATE' +
                 ' --network-configuration "awsvpcConfiguration={subnets=[$SUBNET_IDS],securityGroups=[$SECURITY_GROUP_ID],assignPublicIp=DISABLED}"' +
                 ' --overrides "{\\"containerOverrides\\":[{\\"name\\":\\"$CONTAINER_NAME\\",\\"command\\":[\\"migrate\\"]}]}"' +
@@ -205,9 +224,14 @@ export class ServicePipelineStack extends cdk.Stack {
     migrateProject.addToRolePolicy(
       new iam.PolicyStatement({
         actions: ['ecs:RunTask'],
-        resources: [props.taskDefinition.taskDefinitionArn],
+        resources: [migrationDefinitionArn],
+        conditions: { ArnEquals: { 'ecs:cluster': migration.cluster.clusterArn } },
       }),
     );
+    migrateProject.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ecs:DescribeTaskDefinition', 'ecs:RegisterTaskDefinition'],
+      resources: ['*'],
+    }));
     migrateProject.addToRolePolicy(
       new iam.PolicyStatement({
         actions: ['ecs:DescribeTasks', 'ecs:StopTask'],
@@ -224,10 +248,17 @@ export class ServicePipelineStack extends cdk.Stack {
     return new actions.CodeBuildAction({
       actionName: 'RunMigration',
       project: migrateProject,
-      input: sourceOutput,
+      input: buildOutput,
     });
   }
 }
+
+const pinImageCommands = [
+  `IMAGE_DIGEST=$(jq -er '.ImageDigest | select(test("^sha256:[0-9a-f]{64}$"))' imageDetail.json)`,
+  'IMAGE_URI="$REPOSITORY_URI@$IMAGE_DIGEST"',
+  'printf "%s\\n" "$IMAGE_URI" > pinned-image.txt',
+  'echo "Release image: $IMAGE_URI"',
+];
 
 function rollingBuildSpec(containerName: string): object {
   return {
@@ -235,12 +266,12 @@ function rollingBuildSpec(containerName: string): object {
     phases: {
       build: {
         commands: [
-          "IMAGE_URI=$(jq -r '.ImageURI' imageDetail.json)",
+          ...pinImageCommands,
           `printf '[{"name":"%s","imageUri":"%s"}]' "${containerName}" "$IMAGE_URI" > imagedefinitions.json`,
         ],
       },
     },
-    artifacts: { files: ['imagedefinitions.json'] },
+    artifacts: { files: ['imagedefinitions.json', 'pinned-image.txt'] },
   };
 }
 
@@ -254,7 +285,7 @@ function blueGreenBuildSpec(containerName: string, containerPort: number, extraE
     phases: {
       build: {
         commands: [
-          "IMAGE_URI=$(jq -r '.ImageURI' imageDetail.json)",
+          ...pinImageCommands,
           [
             'cat > taskdef.json <<EOF',
             '{',
@@ -301,6 +332,6 @@ function blueGreenBuildSpec(containerName: string, containerPort: number, extraE
         ],
       },
     },
-    artifacts: { files: ['appspec.yaml', 'taskdef.json'] },
+    artifacts: { files: ['appspec.yaml', 'taskdef.json', 'pinned-image.txt'] },
   };
 }

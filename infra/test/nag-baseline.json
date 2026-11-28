@@ -168,6 +168,8 @@
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:codebuild:<AWS::Region>:<AWS::AccountId>:report-group/<RenderDeploymentFiles31BBEC8F>-*] @ Pipeline-user-service/RenderDeploymentFiles/Role/DefaultPolicy/Resource",
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:codebuild:<AWS::Region>:<AWS::AccountId>:report-group/<RunMigration47D9587E>-*] @ Pipeline-ledger-service/RunMigration/Role/DefaultPolicy/Resource",
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:codebuild:<AWS::Region>:<AWS::AccountId>:report-group/<RunMigration47D9587E>-*] @ Pipeline-user-service/RunMigration/Role/DefaultPolicy/Resource",
+  "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:ecs:<AWS::Region>:<AWS::AccountId>:task-definition/ServiceledgerserviceTaskDef04C897B4-migration:*] @ Pipeline-ledger-service/RunMigration/Role/DefaultPolicy/Resource",
+  "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:ecs:<AWS::Region>:<AWS::AccountId>:task-definition/ServiceuserserviceTaskDefE57C8331-migration:*] @ Pipeline-user-service/RunMigration/Role/DefaultPolicy/Resource",
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws/codebuild/<RenderDeploymentFiles31BBEC8F>:*] @ Pipeline-admin-bff/RenderDeploymentFiles/Role/DefaultPolicy/Resource",
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws/codebuild/<RenderDeploymentFiles31BBEC8F>:*] @ Pipeline-ledger-service/RenderDeploymentFiles/Role/DefaultPolicy/Resource",
   "AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws/codebuild/<RenderDeploymentFiles31BBEC8F>:*] @ Pipeline-sample-service/RenderDeploymentFiles/Role/DefaultPolicy/Resource",

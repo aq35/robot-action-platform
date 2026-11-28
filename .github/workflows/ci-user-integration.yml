@@ -36,7 +36,7 @@ jobs:
       USER_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: services/user-service/go.mod
+          go-version-file: go.work
       - run: go test -count=1 -v ./...
