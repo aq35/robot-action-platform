@@ -24,8 +24,8 @@ jobs:
         working-directory: pkg
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: pkg/go.mod
+          go-version-file: go.work
       - run: go vet ./...
       - run: go test ./...
