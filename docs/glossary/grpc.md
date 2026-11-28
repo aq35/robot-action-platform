@@ -19,6 +19,7 @@ rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
 ## HTTP/2 と接続の再利用
 
 <!-- AUTO_IMAGE: glossary-http2 -->
+<img src="../assets/glossary-http2.jpg" alt="" width="220" />
 <!-- /AUTO_IMAGE -->
 
 ネイティブ gRPC は HTTP/2 を使います。
