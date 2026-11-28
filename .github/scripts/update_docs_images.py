@@ -7,6 +7,9 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = {
+    "git-ff-only": "docs/guides/git-pull-conflicts.md",
+    "git-pull-conflicts": "docs/guides/git-pull-conflicts.md",
+    "glossary-adr": "docs/glossary/architecture-decisions.md",
     "git-first-push": "docs/guides/git-first-push.md",
     "git-guide": "docs/guides/git-commands.md",
     "glossary-top": "docs/glossary/README.md",
@@ -52,7 +55,9 @@ def main():
         start = f"<!-- AUTO_IMAGE: {key} -->"
         end = "<!-- /AUTO_IMAGE -->"
         pattern = rf"(?ms)^{re.escape(start)}\n.*?^{re.escape(end)}$"
-        original = page.read_text(encoding="utf-8")
+        original = updates.get(page)
+        if original is None:
+            original = page.read_text(encoding="utf-8")
         lines = [start]
         if matches:
             lines.append(f'<img src="../assets/{matches[0]}" alt="" width="220" />')
