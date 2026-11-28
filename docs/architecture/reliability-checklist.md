@@ -29,7 +29,7 @@
 | 無停止マイグレーション規約(Expand&Contract, CONCURRENTLY, squawk) | △ | 方針はADR 0004に記載。CIでの危険DDL自動ブロック(squawk等)は未導入 |
 | lock_timeout / statement_timeout | ✓ | アプリの通常接続は`pgxpool`の`RuntimeParams`で`statement_timeout=5000ms`/`lock_timeout=2000ms`。マイグレーション実行時は接続文字列に`lock_timeout=2000ms`を付与し、本番クエリをブロックする前に失敗させる |
 | Read/Writeコネクションプールの分離 | ✗ | `infra/lib/database-stack.ts`は`writer`のみでreaderインスタンス自体が存在しない |
-| フェイルオーバー時の再接続 | △ | 接続プールの寿命・アイドル時間・ヘルスチェック間隔は設定済み。ライター切り替え時の失敗と復旧時間は未検証。[ADR 0012](adr/0012-aurora-connection-lifetime.md) |
+| フェイルオーバー時の再接続 | △ | 接続プールの寿命・アイドル時間・ヘルスチェック間隔は設定済み。ライター切り替え時の失敗と復旧時間は未検証。[ADR 0012](../adr/0012-aurora-connection-lifetime.md) |
 | 肥大化防止(宣言的パーティショニング) | ✓ | `journal_entries`を`created_at`で月次パーティショニング。マイグレーション実行時点を基準に前後5ヶ月分のパーティションを作成。**パーティション自動作成バッチ(pg_partman等)は未実装** — 窓が切れる前に手動でマイグレーションを追加する必要がある |
 | 楽観/悲観ロック(デッドロック防止) | ✓ | `PostJournalEntry`が口座IDの昇順で`SELECT ... FOR UPDATE`し、2口座間の同時振込が逆順にロックすることを物理的に防ぐ |
 
@@ -46,7 +46,7 @@
 
 | 項目 | 状況 | 備考 |
 |---|---|---|
-| デプロイ/リリース分離(フィーチャーフラグ+自動ロールバック) | △ | `AppConfigStack`の土台はあるがフラグ未定義([ADR 0004](adr/0004-ledger-service-database.md))。CodeDeploy blueGreenのデプロイ戦略はあるが、CloudWatchアラーム連動の自動ロールバックは未設定 |
+| デプロイ/リリース分離(フィーチャーフラグ+自動ロールバック) | △ | `AppConfigStack`の土台はあるがフラグ未定義([ADR 0004](../adr/0004-ledger-service-database.md))。CodeDeploy blueGreenのデプロイ戦略はあるが、CloudWatchアラーム連動の自動ロールバックは未設定 |
 | グレースフル・デグラデーション(部分縮退) | ✗ | 外部決済・KYC・通知連携自体がまだ無い |
 | カオスエンジニアリング・GameDay | ✗ | 未実施 |
 
@@ -58,11 +58,4 @@
 | マルチリージョンDR(RPO/RTO) | ✗ | 単一リージョン(`ap-northeast-1`)。Auroraの自動バックアップはデフォルト有効だが、保持期間・PITR手順は未文書化 |
 | メンテナンスウィンドウ分離(セル単位) | — | 単一リージョンのため対象外 |
 
-## 新たに増えた既知のギャップ(Area 1・3・4実装に伴う)
-
-- **台帳 gRPC の呼び出し元制限**: ADR 0006 の実装状況として、内部用の `:9090` は公開 ALB に接続しておらず、許可した内部サービスだけに接続を制限する CDK 設定は未実装。
-
-- **`ledgercore`パッケージに自動テストがない**: `PostJournalEntry`の冪等性・ロック順序ロジックはPostgres接続が必要なため、ユニットテストでは検証できていない(実行環境にDockerが無く、testcontainers等でのDB統合テストが組めなかった)。
-- **In-Flight Collisionは「待機」ではなく「リトライ指示」**: 同時に同じIdempotency-Keyで呼ばれた場合、後発のリクエストは最初の処理の完了を待たずに`codes.Aborted`を返す。呼び出し元はリトライする必要がある。
-- **Outboxの発行ワーカーが無い**: `outbox_events`に書き込まれたイベントは、現時点では誰にも読まれない(ポーリングワーカー・EventBridge連携が未実装)。
-- **`business_date`列は未追加**: [ADR 0008](adr/0008-global-expansion-readiness.md)で要求していた、タイムゾーンを考慮した業務日付は`journal_entries`に持たせていない(`created_at`のみ)。
+未対応の項目の詳細は [既知のギャップ](known-gaps.md) にまとめている。

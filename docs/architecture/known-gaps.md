@@ -1,0 +1,29 @@
+# 既知のギャップと技術的負債
+
+【現行】未実装のことと、意図的に残している負債をここだけに記録する。
+対応したら、この一覧から消し、[信頼性チェックリスト](reliability-checklist.md) の判定も更新する。
+
+## 境界と認証
+
+- **台帳 gRPC の呼び出し元を制限していない**: `ledger-service` の `:9090` は公開 ALB に接続していないが、許可した内部サービスだけに絞る CDK 設定もない。業務サービスができた時点でネットワーク境界を実装する（[ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md)）。
+- **サービス間認証はエンドユーザーのトークン転送のみ**: `admin-bff → ledger-service` は呼び出し元ユーザーの Cognito トークンを転送する。ユーザーがいないバックグラウンド処理のための仕組みはない（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
+- **認可はテンプレートだけで、どのサービスも使っていない**: 全サービスが「有効な JWT か」しか見ていない。`ledger-service` の `/users/{id}` は本人以外でも取得できる（[ADR 0011](../adr/0011-authorization-permission-based.md)）。
+- **GraphQL Playground が `admin-bff` の `/` で有効**: 本番運用前に無効化を検討する（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
+
+## データと台帳
+
+- **`users` テーブルで PII と台帳データが同居**: 多国展開やデータレジデンシーの要件が出た時点で分離を検討する（[ADR 0008](../adr/0008-global-expansion-readiness.md)）。
+- **`business_date` 列がない**: `journal_entries` は `created_at` だけで、タイムゾーンを考慮した業務日付を持たない（[ADR 0008](../adr/0008-global-expansion-readiness.md)）。
+- **パーティションの自動作成がない**: `journal_entries` のパーティションは、移行実行時点の前後5か月分だけ。窓が切れる前に手動でマイグレーションを追加する。
+- **DB-per-service は専用クラスターのみ**: 2つ目の DB 利用サービスが出た時点で、共有クラスターと論理分離への切り替えを検討する（[ADR 0004](../adr/0004-ledger-service-database.md)）。
+
+## 冪等性と非同期処理
+
+- **In-Flight Collision は「待機」ではなく「リトライ指示」**: 同じ冪等性キーで同時に呼ばれると、後発の依頼は最初の処理の完了を待たずに `codes.Aborted` を返す。呼び出し元が再試行する必要がある。
+- **Outbox の発行ワーカーがない**: `outbox_events` への書き込みは記帳と同じトランザクションで行うが、EventBridge などへ発行するワーカーがない。書き込まれたイベントは誰にも読まれない。
+
+## テスト
+
+- **自動テストは `pkg/authz` のみ**: `ledgercore` の冪等性とロック順序は Postgres 接続が必要で、DB 統合テスト（testcontainers など）が未整備。他サービスの `go test ./...` もコンパイル確認にとどまる。
+
+[全体アーキテクチャに戻る](README.md)

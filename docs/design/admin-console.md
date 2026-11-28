@@ -1,6 +1,6 @@
 # 独立 Admin コンソールの設計案
 
-注文・外部決済・利用権は将来候補である。初期画面の取引調査には検証データを使う。[サービス一覧](service-catalog.md)
+注文・外部決済・利用権は将来候補である。初期画面の取引調査には検証データを使う。[サービス一覧](../architecture/README.md#サービス一覧)
 
 運用担当者が、障害や問い合わせを受けたときに、影響範囲と取引の状態を調べられるようにする。
 【案】専用の検証環境を用意した段階で、注文 ID から決済・記帳までをたどれる読み取り専用の画面を試す。
@@ -82,6 +82,6 @@ CSV などの出力はアクセスを制限した保管先に置き、ダウン�
 台帳の内部参照をつなぐ前に、MFA、操作別の認可、サービス間認証と接続制限を設計し、検証環境で確認する。
 画面の技術と管理専用 RPC の追加は、最初の調査手順に必要な範囲で決める。
 
-- [Admin BFF の GraphQL 方針](adr/0007-admin-bff-graphql.md)
-- [台帳の内部境界](adr/0006-ledger-core-internal-only-boundary.md)
-- [操作単位の認可](adr/0011-authorization-permission-based.md)
+- [Admin BFF の GraphQL 方針](../adr/0007-admin-bff-graphql.md)
+- [台帳の内部境界](../adr/0006-ledger-core-internal-only-boundary.md)
+- [操作単位の認可](../adr/0011-authorization-permission-based.md)

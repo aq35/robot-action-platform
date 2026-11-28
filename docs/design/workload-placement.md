@@ -1,6 +1,6 @@
 # ワークロードに合わせた実行基盤の選び方
 
-このリポジトリの現行3サービスは ECS Fargate を維持する。Lambda は、新規の短時間・ステートレスな処理で要件に合う場合の候補とする。[サービス一覧](service-catalog.md)
+現行サービスの配置方針は [ADR 0013](../adr/0013-workload-placement.md) を参照する。
 
 サービスや処理ごとに、実行時間、接続の寿命、必要なメモリ、依存先の容量から実行基盤を選ぶ。
 新しいサービスでは、最初の業務フローに必要な実行基盤だけを用意する。
@@ -59,7 +59,7 @@ CloudFront を使う場合、認証済み利用者ごとに内容が異なる AP
 - [API Gateway HTTP API の JWT オーソライザー](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
 - [HTTP API のスロットリング](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html)
 - [CloudFront から Lambda 関数 URL へのアクセス制限](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-lambda.html)
-- [Admin コンソールの設計案](admin-console-design.md)
+- [Admin コンソールの設計案](admin-console.md)
 
 ## 配置を見直す条件
 

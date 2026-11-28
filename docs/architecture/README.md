@@ -1,0 +1,82 @@
+# turbo-octo-funicular 全体アーキテクチャ
+
+【現行】今動いている構成をまとめる。
+判断の理由は、[ADR 一覧](../adr/README.md) から各 ADR をたどる。
+目的と提供範囲は [サービス群の共通要件](../prd/global-service-platform.md) を参照する。
+市場を広げるときの構成は [世界展開の設計案](../design/global-expansion.md) を参照する。
+
+| 知りたいこと | 文書 |
+| --- | --- |
+| CI/CD の流れと初回デプロイの順序 | [CI/CD とデプロイ](cicd.md) |
+| 未実装のことと技術的負債 | [既知のギャップ](known-gaps.md) |
+| 無停止・冪等性の対応状況 | [信頼性チェックリスト](reliability-checklist.md) |
+
+## システム構成図
+
+```mermaid
+flowchart TB
+    Dev[開発者] -->|push / PR| GH[GitHub: main + 短命ブランチ]
+
+    subgraph CI[GitHub Actions - サービスごと]
+        GHA["service-release.yml<br/>test → docker build → push"]
+    end
+    GH --> GHA
+
+    subgraph ECRs[ECR - サービスごとに1リポジトリ]
+        ECR1[sample-service]
+        ECR2[ledger-service]
+        ECR3[admin-bff]
+    end
+    GHA -->|OIDC, GitHub Environmentで権限分離| ECRs
+
+    ECRs -->|イメージpushイベント| EB[EventBridge]
+
+    subgraph CP[CodePipeline - サービスごとに1本]
+        direction LR
+        Src[Source: ECR] --> Build[Build] --> Appr[Approve<br/>手動承認] --> Mig["Migrate<br/>(DBを持つサービスのみ)"] --> Dep[Deploy]
+    end
+    EB --> CP
+
+    subgraph VPC[VPC - ap-northeast-1]
+        subgraph ECS[ECS Fargate]
+            S1["sample-service<br/>/health /me"]
+            S2["ledger-service<br/>/health /users/*<br/>:9090 gRPC（呼び出し経路未構成）"]
+            S3["admin-bff<br/>GraphQL /query (ADR0007)"]
+        end
+        DB[(Aurora PostgreSQL<br/>Serverless v2)]
+        S2 --- DB
+    end
+    Dep --> ECS
+
+    S1 -.->|JWT検証| Cognito[Amazon Cognito User Pool]
+    S2 -.->|JWT検証| Cognito
+    S3 -.->|JWT検証| Cognito
+    S3 -->|Bearerトークンを転送| S2
+
+    AppConfig[AWS AppConfig<br/>土台のみ、フラグ未定義]
+```
+
+## リポジトリ構成
+
+```
+proto/                  サービス間のgRPC契約(.proto)
+pkg/                     共有Goライブラリ: authmw(Cognito JWT検証), ledgerpb(protoから生成)
+services/
+  sample-service/        最初のサンプルAPI
+  ledger-service/        ユーザー管理と台帳コア + Aurora PostgreSQL
+  admin-bff/              管理画面用GraphQL BFF
+infra/                   AWS CDK(TypeScript)。bin/infra.ts の services配列でサービスを追加
+docs/                    文書。全体の地図は docs/README.md
+.github/workflows/       service-release.yml(本体) + サービスごとの薄い呼び出し元
+```
+
+## サービス一覧
+
+| サービス | 役割 | 外部公開 | DB |
+|---|---|---|---|
+| `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | ○(Cognito認証) | なし |
+| `ledger-service` | ユーザー管理(`/users/*`) + 台帳コア(`accounts`/`journal_entries`、gRPC `:9090`、ADR0006) | `/users/*`は○、gRPCは内部専用(未配線) | Aurora PostgreSQL専用クラスター |
+| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして`ledger-service`を集約(ADR0007) | ○(Cognito認証) | なし |
+| 業務サービス【案】 | 注文・契約を管理し、確定した取引を台帳に伝える | 未構成 | 未決 |
+| 決済連携【案】 | 外部決済の通知を検証し、業務上の取引と対応付ける | 未構成 | 未決 |
+| 利用権管理【案】 | 契約に基づく機能の利用可否を管理する | 未構成 | 未決 |

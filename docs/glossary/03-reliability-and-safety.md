@@ -39,4 +39,4 @@
 
 - **切り戻し**。変更前の状態に戻して、リリースによる影響を抑えること。
 
-[信頼性チェックリスト](../reliability-checklist.md)
+[信頼性チェックリスト](../architecture/reliability-checklist.md)

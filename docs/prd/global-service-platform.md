@@ -19,7 +19,7 @@ review_by: null
 
 ## 対象利用者と初期範囲
 
-【案】日本と米国で月額課金を行う小規模 SaaS 事業者の運用担当者を、架空の検証対象とする。[登場人物と取引の用語](../service-catalog.md)
+【案】日本と米国で月額課金を行う小規模 SaaS 事業者の運用担当者を、架空の検証対象とする。[登場人物と取引の用語](../glossary/billing-terms.md)
 初期シナリオは日本・日本円のテスト課金に絞り、問い合わせを受けた担当者が注文 ID から、決済済み・記帳待ち・記帳済みを判別する。
 米国・米ドルは次の検証候補とする。実際の利用者、課題、提供市場はヒアリングを経て決める。
 AWS の配置リージョンと提供市場は別に決定する。
@@ -60,6 +60,6 @@ AWS の配置リージョンと提供市場は別に決定する。
 ## 参考
 
 - [AWS Well-Architected の Working Backwards / PRFAQ](https://docs.aws.amazon.com/wellarchitected/latest/devops-guidance/oa.ti.6-prioritize-customer-needs-to-deliver-optimal-business-outcomes.html)
-- [全体アーキテクチャ](../ARCHITECTURE.md)
+- [全体アーキテクチャ](../architecture/README.md)
 - [世界展開に向けた設計判断](../adr/0008-global-expansion-readiness.md)
 - [スケジュールと国際化の設計判断](../adr/0009-scheduling-and-i18n-readiness.md)
