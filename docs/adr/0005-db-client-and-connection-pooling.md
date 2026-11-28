@@ -36,7 +36,7 @@ GORM × RDS Proxyを実運用する際の典型的な落とし穴(ピン留め�
 
 - **コネクションプールのチャーン防止**: `services/ledger-service/internal/db/db.go`で`pgxpool.ParseConfig`を使い、以下を明示的に固定した。
   - `MaxConns: 10` / `MinConns: 2`(タスクあたりの接続数を固定し、頻繁な開閉を避ける)
-  - `MaxConnLifetime: 15分`(当時の根拠は [ADR 0012](0012-aurora-connection-lifetime.md) で訂正)
+  - `MaxConnLifetime: 15分`(根拠の見直しは [ADR 0012 の提案](0012-aurora-connection-lifetime.md) を参照)
   - `MaxConnIdleTime: 5分`
   - 理由: Aurora Serverless v2は最小容量(0 ACU)まで下がる構成にしているため、接続数が多すぎたり開閉が頻発したりするとスケーリングや認証処理のオーバーヘッドが無視できない。ECSタスクは`desiredCount: 1`なので、サービス全体でのプールサイズはこの設定がそのまま上限になる。
 - **コンテキストの伝播**: HTTPハンドラは`r.Context()`をそのままDB呼び出しに渡しており、クライアント切断時にクエリも中断される。明示的なタイムアウト(例: 5秒)を追加するかどうかは、実際に遅いクエリが問題になった時点で再検討する(現時点では単純なCRUDのみのため見送り)。

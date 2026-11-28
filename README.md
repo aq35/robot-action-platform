@@ -18,7 +18,7 @@
 - `docs/adr/` — アーキテクチャ決定の記録
 - `.github/workflows/` — `service-release.yml`(再利用可能ワークフロー本体)+ サービスごとの薄い呼び出し元(`ci-sample-service.yml`, `ci-ledger-service.yml`, `ci-admin-bff.yml`)
 
-設計の全体像(システム構成図・ADR一覧・既知のギャップ)は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を参照。個々の決定の背景は [docs/adr/](docs/adr/) 配下の各ADR(0001〜0010)に記録している。
+設計の全体像(システム構成図・ADR一覧・既知のギャップ)は [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) を参照。個々の決定の背景は [docs/adr/](docs/adr/) 配下の各 ADRに記録している。
 
 ## 開発フロー
 
