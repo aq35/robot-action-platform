@@ -97,6 +97,38 @@ def load_rules():
     return terms, labels
 
 
+def check_adr_statuses():
+    states = {state for state, _ in table_rows(GUIDE.read_text(encoding="utf-8"), "ADR の状態")}
+    directory = ROOT / "docs/adr"
+    index = directory / "README.md"
+    rows = table_rows(index.read_text(encoding="utf-8"), "決定一覧")
+    indexed = {}
+    problems = []
+    for row in rows:
+        link = re.fullmatch(r"\[\d{4}\]\((\d{4}-[^/]+\.md)\)", row[0])
+        if len(row) != 5 or link is None:
+            problems.append(f"無効な ADR 一覧行: {row[0]}")
+            continue
+        filename = link[1]
+        if filename in indexed:
+            problems.append(f"{filename}: 一覧に重複している")
+        indexed[filename] = row[3]
+
+    for adr in sorted(directory.glob("[0-9][0-9][0-9][0-9]-*.md")):
+        status = re.search(r"^## ステータス\n+([^\n]+)", adr.read_text(encoding="utf-8"), re.M)
+        value = status[1].strip() if status else ""
+        listed = indexed.pop(adr.name, None)
+        if value not in states:
+            problems.append(f"{adr.name}: 未定義の状態「{value}」")
+        if listed != value:
+            problems.append(f"{adr.name}: 一覧の状態「{listed or '未掲載'}」と本文の状態「{value}」が一致しない")
+
+    problems.extend(f"{filename}: 一覧の参照先がない" for filename in sorted(indexed))
+    for problem in problems:
+        print(f"::error file=docs/adr/README.md::{problem}")
+    return len(problems)
+
+
 def added_lines(base):
     merge_base = subprocess.run(
         ["git", "merge-base", base, "HEAD"], cwd=ROOT, capture_output=True, text=True
@@ -119,7 +151,7 @@ def added_lines(base):
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
     terms, labels = load_rules()
-    errors, warnings = check_relative_links() + check_top_level(), 0
+    errors, warnings = check_relative_links() + check_top_level() + check_adr_statuses(), 0
     in_code, touched = {}, set()
     for path, lineno, text in added_lines(base):
         touched.add(path)

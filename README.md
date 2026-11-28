@@ -30,15 +30,16 @@ GitHub Flowを採用。`main`は常にデプロイ可能な状態を保ち、短
 
 ## ローカルでの動作確認
 
-```sh
-cd services/sample-service   # または services/ledger-service
-go build ./...
-go test ./...
+前提は Go 1.26.11（`go.work`）と Node.js 22 系（インフラ CI に合わせる）です。
+リポジトリのルートで次のブロックを実行します。各括弧内の作業が終わるとルートに戻ります。
 
-cd infra
-npm ci
-npx cdk synth
+```sh
+(cd services/sample-service && go build ./... && go test ./...)
+(cd infra && npm ci && npx cdk synth)
 ```
+
+Go のビルドは成功すると通常は何も出力しません。テストは `ok` または `[no test files]` を表示します。
+CDK の合成に成功すると `infra/cdk.out/` に CloudFormation テンプレートが生成されます。
 
 Dockerビルドはリポジトリルートをコンテキストにする(`pkg/`を参照するため):
 
