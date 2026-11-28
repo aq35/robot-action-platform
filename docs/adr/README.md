@@ -46,5 +46,11 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0017](0017-ledger-database-deletion-protection.md) | 台帳 DB の削除保護 | 既定で削除保護とスナップショット。使い捨ての環境だけ明示して外す | 提案 | — |
 | [0018](0018-go-workspace-and-module-builds.md) | go.work とモジュール単体のビルド | go.work はコミットし、CI で `GOWORK=off` のビルドも確かめる | 提案 | — |
 | [0019](0019-user-profile-service-boundary.md) | プロフィールのサービスと DB を台帳から分離 | プロフィールは user-service が保持する | 承認 | — |
+| [0020](0020-ledger-journal-authority.md) | 確定仕訳を残高検証の正本にする | 追記専用の権限と残高照合を定める | 提案 | — |
+| [0021](0021-cross-service-delivery.md) | サービス間連携の再処理 | 同期応答とコミット後の非同期連携を区別する | 提案 | — |
+| [0022](0022-ledger-caller-identity.md) | 台帳のサービス認証と認可 | 呼び出し元と操作を台帳側で検証する | 提案 | — |
+| [0023](0023-payment-flow-observability.md) | 決済から記帳までの可観測性 | 業務の完了を測り、ログとトレースを関連付ける | 提案 | — |
+| [0024](0024-cell-adoption-trigger.md) | セル分割の導入条件 | 障害分離やデータ保管の要件が出てから設計する | 提案 | — |
+| [0025](0025-opaque-identifiers.md) | サービス間の不透明な識別子 | 既存 UUID を維持し、業務ごとの識別子を分ける | 提案 | — |
 
 ADR を追加したら、この表に1行足す。
