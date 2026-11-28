@@ -15,7 +15,7 @@
   - `ledger-service/` — 台帳サービス。ユーザープロフィールの公開 HTTP API と、記帳・残高照会の内部専用 gRPC（`:9090`）を持つ。Aurora PostgreSQL を使用する（[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md)）
   - `admin-bff/` — 管理画面用のGraphQL BFF(`gqlgen`)。Cognitoトークンを素通しして`ledger-service`を呼び、集約する([ADR 0007](docs/adr/0007-admin-bff-graphql.md))
 - `infra/` — AWS CDK(TypeScript)。共有: `NetworkStack` / `AuthStack`(Cognito) / `AppConfigStack` / `GithubOidcProviderStack`。サービスごと(`infra/bin/infra.ts`の`services`配列): `EcrStack` / `GithubOidcRoleStack` / `FargateServiceStack` / `ServicePipelineStack` / (DBを持つ場合)`DatabaseStack` / (他サービスを呼ぶ場合)`dependsOn`で依存先のURLを自動注入
-- `docs/` — 文書。種類ごとのフォルダと読む順番は [docs/README.md](docs/README.md)
+- `docs/` — 文書。開発の指針、種類ごとのフォルダ、読む順番は [docs/README.md](docs/README.md)
 - `.github/workflows/` — `service-release.yml`(再利用可能ワークフロー本体)+ サービスごとの薄い呼び出し元(`ci-sample-service.yml`, `ci-ledger-service.yml`, `ci-admin-bff.yml`)
 
 設計の全体像(システム構成図・サービス一覧・既知のギャップ)は [docs/architecture/](docs/architecture/README.md) を参照。個々の決定の背景は [ADR 一覧](docs/adr/README.md) からたどれる。
