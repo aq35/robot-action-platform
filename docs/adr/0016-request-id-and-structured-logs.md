@@ -6,7 +6,9 @@ review_by: "2026-12-31"
 
 ## ステータス
 
-提案
+承認
+
+分散トレース導入後の `X-Request-Id` と `trace_id` の関係は [ADR 0023](0023-payment-flow-observability.md) を参照。
 
 ## コンテキスト
 

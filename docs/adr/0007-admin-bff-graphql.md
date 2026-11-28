@@ -4,6 +4,8 @@
 
 一部置き換え
 
+プロフィールの代理認証は [ADR 0019](0019-user-profile-service-boundary.md) に従う。台帳 gRPC へのサービス認証は [ADR 0022](0022-ledger-caller-identity.md) を適用する。
+
 ## コンテキスト
 
 管理画面用フロントエンドをVueとReactで両方試作し、保守性やAIとの相性を比較したいという話があった。その際のAPI契約をOpenAPI(REST)にするかGraphQLにするか検討し、**GraphQLを選択**した。フロントエンド側(Vue/React)の試作自体は今回のスコープ外とし、BFF(GraphQL側)の土台のみを作る。
