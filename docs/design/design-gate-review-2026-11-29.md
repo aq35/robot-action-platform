@@ -52,7 +52,7 @@
 
 ### H5. 資格情報を変えても稼働中の接続に反映されない
 
-[ADR 0020「決定案」](../adr/0020-ledger-journal-authority.md#決定案) と [ADR 0022「決定案」](../adr/0022-ledger-caller-identity.md#決定案) は権限境界を定めるが、通常交換と緊急失効の手順がない。[CDK のサービス設定](../../infra/lib/app.ts) は起動時に DB シークレットを注入する。
+[ADR 0020](../adr/0020-ledger-journal-authority.md#決定) と [ADR 0022](../adr/0022-ledger-caller-identity.md#決定) は、監査時点では通常交換と緊急失効の手順を定めていなかった。[CDK のサービス設定](../../infra/lib/app.ts) は起動時に DB シークレットを注入する。
 シークレットだけを更新すると既存タスクに反映されず、新規 DB 接続が失敗し得る。漏えい時は既存接続や発行済みトークンが残り得る。
 
 **決定案**。通常交換では新資格情報を有効化し、新タスクと接続の準備完了後に旧資格情報を無効化する。緊急時は接続経路を閉じ、旧資格情報を失効させ、DB セッションや既存 RPC 接続の遮断を確認する。認証方式ごとに旧資格情報でのアクセスが拒否されるまでの時間を検証する。[ECS のシークレット注入仕様](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/secrets-envvar-secrets-manager.html)
