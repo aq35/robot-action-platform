@@ -1,0 +1,45 @@
+name: CI (ledger integration)
+
+# Runs the ledger's acceptance tests (docs/prd/ledger.md) and known-gap tests
+# (docs/architecture/known-gaps.md) against a real Postgres. Without
+# LEDGER_TEST_DATABASE_URL these tests skip, which is why service-release.yml
+# alone does not exercise them.
+on:
+  pull_request:
+    paths:
+      - "services/ledger-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-ledger-integration.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/ledger-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-ledger-integration.yml"
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: services/ledger-service
+    env:
+      LEDGER_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/ledger-service/go.mod
+      - run: go test -count=1 -v ./...

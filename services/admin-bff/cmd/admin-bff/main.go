@@ -38,6 +38,21 @@ func withBearerToken(next http.Handler) http.Handler {
 	})
 }
 
+// routes wires admin-bff's HTTP endpoints. query is the authenticated GraphQL
+// handler. Kept separate from main so tests can exercise the real routing.
+func routes(readiness *httpserver.Readiness, query http.Handler) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health/live", httpserver.LiveHandler)
+	mux.HandleFunc("GET /health/ready", readiness.Handler())
+	// Dev convenience; consider disabling the playground in production.
+	// Tracked in docs/architecture/known-gaps.md (TestKnownGap_PlaygroundIsServedAtRoot).
+	// "/{$}" matches only the root path. A bare "GET /" would conflict with
+	// "/query" under Go 1.22+ routing and panic at startup.
+	mux.Handle("GET /{$}", playground.Handler("Admin BFF GraphQL playground", "/query"))
+	mux.Handle("/query", query)
+	return mux
+}
+
 func main() {
 	region := os.Getenv("COGNITO_REGION")
 	userPoolID := os.Getenv("COGNITO_USER_POOL_ID")
@@ -67,19 +82,10 @@ func main() {
 	srv.Use(extension.AutomaticPersistedQuery{Cache: lru.New[string](100)})
 
 	readiness := httpserver.NewReadiness()
-
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", httpserver.LiveHandler)
-	mux.HandleFunc("GET /health/ready", readiness.Handler())
-	// Dev convenience; consider disabling the playground in production.
-	mux.Handle("GET /", playground.Handler("Admin BFF GraphQL playground", "/query"))
-	mux.Handle(
-		"/query",
-		httpserver.TimeoutMiddleware(requestTimeout)(withBearerToken(authmw.RequireAuth(verifier)(srv))),
-	)
+	query := httpserver.TimeoutMiddleware(requestTimeout)(withBearerToken(authmw.RequireAuth(verifier)(srv)))
 
 	addr := ":8080"
-	httpSrv := &http.Server{Addr: addr, Handler: mux}
+	httpSrv := &http.Server{Addr: addr, Handler: routes(readiness, query)}
 	log.Printf("admin-bff listening on %s", addr)
 	if err := httpserver.Run(httpSrv, readiness, 10*time.Second, 20*time.Second, nil); err != nil {
 		log.Fatal(err)

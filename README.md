@@ -42,6 +42,16 @@ Go のビルドは成功すると通常は何も出力しません。テスト�
 CDK の合成に成功すると `infra/cdk.out/` に CloudFormation テンプレートが生成されます。
 現在の構成では、このローカル合成に AWS の認証情報は不要です。
 
+台帳の受け入れテストは Postgres を使います。Docker で起動してから実行します（未設定ならスキップされます）。
+
+```sh
+docker run --rm -d --name ledger-test-db -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
+(cd services/ledger-service && LEDGER_TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' go test ./...)
+(cd infra && npm test)
+```
+
+テストが文書のどの主張を確かめているかは [文書を確かめるテスト](docs/architecture/fitness-functions.md) を参照してください。
+
 Dockerビルドはリポジトリルートをコンテキストにする(`pkg/`を参照するため):
 
 ```sh

@@ -1,0 +1,31 @@
+name: CI (pkg)
+
+# pkg/ is a shared library, not a service: service-release.yml only tests
+# inside services/<name>, so pkg's own tests (including the ADR 0011 fitness
+# function, which scans every service's Go code) run here.
+on:
+  pull_request:
+    paths:
+      - "pkg/**"
+      - "services/**/*.go"
+      - ".github/workflows/ci-pkg.yml"
+  push:
+    branches: [main]
+    paths:
+      - "pkg/**"
+      - "services/**/*.go"
+      - ".github/workflows/ci-pkg.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pkg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: pkg/go.mod
+      - run: go vet ./...
+      - run: go test ./...

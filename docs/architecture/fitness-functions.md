@@ -1,0 +1,48 @@
+---
+covers:
+  - infra/test/**
+  - pkg/authz/*_test.go
+  - services/ledger-service/internal/**/*_test.go
+  - services/admin-bff/cmd/admin-bff/*_test.go
+---
+
+# 文書を確かめるテスト
+
+【現行】文書に書いた決定・要件・ギャップのうち、機械で確かめられるものはテストにしている。
+テストが通っている限り、文書の主張は正しい。食い違えば CI が落ちる。
+テストの書き方の考え方は [ドキュメントの書き方](../guides/writing-docs.md#文書をテストで確かめる) を参照する。
+
+## ADR の決定（フィットネス関数）
+
+| 決定 | テスト | 確かめていること |
+| --- | --- | --- |
+| [ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md) 台帳のコア操作は内部専用 | [architecture.test.ts](../../infra/test/architecture.test.ts) | インターネットから gRPC ポートへ届く入口、ALB のリスナー、公開ポートがないこと。ポート番号は ledger-service の main.go から読む |
+| [ADR 0003](../adr/0003-per-service-pipeline.md) 権限はサービスごと | [architecture.test.ts](../../infra/test/architecture.test.ts) | OIDC ロールが自分の GitHub Environment だけを信頼し、自分の ECR だけに push できること |
+| [ADR 0011](../adr/0011-authorization-permission-based.md) ロール名で判定しない | [adr0011_test.go](../../pkg/authz/adr0011_test.go) | Go のコードにロール名の比較がないこと |
+| [ADR 0011](../adr/0011-authorization-permission-based.md) のサンプルポリシー | [example_test.go](../../pkg/authz/example_test.go) | ADR の例が今の `authz` で動くこと（godoc にも表示される） |
+| AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
+
+## 要件の受け入れ条件
+
+| 要件 | テスト |
+| --- | --- |
+| [共通 PRD](../prd/global-service-platform.md#初期検証の成功指標)「同一の通知を100回再送しても確定記帳は1件」 | [acceptance_test.go](../../services/ledger-service/internal/ledgercore/acceptance_test.go) `TestAcceptance_SameNotificationResent100Times_PostsOnce` |
+| [台帳 PRD](../prd/ledger.md#要件と受け入れ条件)「同時に再送しても一件分だけ反映」 | 同上 `TestAcceptance_ConcurrentResends_PostOnce` |
+| 台帳 PRD「同じキーで内容が違う依頼は拒否」 | 同上 `TestAcceptance_SameKeyDifferentPayload_IsRejected` |
+| 台帳 PRD「途中で失敗しても片側だけは残らない」 | 同上 `TestAcceptance_FailedPosting_LeavesNoPartialRecord` |
+
+## 既知のギャップ
+
+ギャップのテストは「ギャップがまだある」ことを確かめる。
+ギャップを解消するとテストが落ちるので、[既知のギャップ](known-gaps.md) の行を消し、テストを「守られている」ことを確かめる形に反転する。
+
+| ギャップ | テスト |
+| --- | --- |
+| プロフィール参照の認可が未実装 | [known_gaps_test.go](../../services/ledger-service/internal/handler/known_gaps_test.go) `TestKnownGap_AnyUsersProfileIsReadable` |
+| GraphQL Playground が有効 | [known_gaps_test.go](../../services/admin-bff/cmd/admin-bff/known_gaps_test.go) `TestKnownGap_PlaygroundIsServedAtRoot` |
+
+## コードから生成する文書
+
+| 文書 | 元 | 最新かの確認 |
+| --- | --- | --- |
+| [台帳の gRPC API](ledger-api.md) | [ledger.proto](../../proto/ledger/v1/ledger.proto) | CI で `gen_proto_docs.py --check` |

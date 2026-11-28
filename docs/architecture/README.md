@@ -16,6 +16,8 @@ covers:
 | CI/CD の流れと初回デプロイの順序 | [CI/CD とデプロイ](cicd.md) |
 | 未実装のことと技術的負債 | [既知のギャップ](known-gaps.md) |
 | 無停止・冪等性の対応状況 | [信頼性チェックリスト](reliability-checklist.md) |
+| 文書の主張を確かめるテスト | [文書を確かめるテスト](fitness-functions.md) |
+| 台帳の gRPC の RPC とメッセージ | [台帳の gRPC API](ledger-api.md)（proto から生成） |
 
 ## システム構成図
 

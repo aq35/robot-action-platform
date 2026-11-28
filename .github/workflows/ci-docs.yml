@@ -17,5 +17,7 @@ jobs:
           fetch-depth: 0
       - name: Test the docs checker
         run: python3 -m unittest discover -s .github/scripts
+      - name: Check generated docs are up to date with the .proto contracts
+        run: python3 .github/scripts/gen_proto_docs.py --check
       - name: Check docs (rules in docs/guides/docs-checks.md)
         run: python3 .github/scripts/check_docs.py "origin/${{ github.base_ref }}"

@@ -24,4 +24,16 @@ covers:
 2. 各サービスについて: `Ecr-<name>` → `GithubOidcRole-<name>`(出力されたロールARNをGitHubの`<name>-deploy`環境変数`AWS_DEPLOY_ROLE_ARN`に設定) → (DBがあれば)`Database-<name>` → `Service-<name>` → `Pipeline-<name>`
 3. `NetworkStack` / `AuthStack` / `AppConfigStack`は共有のため、上記のどこかで一度だけデプロイされていればよい(`cdk deploy --all`で依存関係はCDKが解決する)
 
+## PR で動くチェック
+
+| ワークフロー | 動く条件 | 確かめること |
+| --- | --- | --- |
+| [ci-&lt;service&gt;.yml](../../.github/workflows/service-release.yml) | そのサービスか `pkg/` の変更 | vet、単体テスト、ビルド、Docker ビルド。`main` では ECR へ push |
+| [ci-pkg.yml](../../.github/workflows/ci-pkg.yml) | `pkg/` かサービスの Go コードの変更 | 共有ライブラリのテストと ADR 0011 のテスト |
+| [ci-ledger-integration.yml](../../.github/workflows/ci-ledger-integration.yml) | ledger-service か `pkg/` の変更 | Postgres を使う受け入れテストとギャップのテスト |
+| [ci-infra.yml](../../.github/workflows/ci-infra.yml) | `infra/` の変更 | 型検査、ADR のテスト、cdk-nag のラチェット、合成 |
+| [ci-docs.yml](../../.github/workflows/ci-docs.yml) | すべての PR | 文書の規則、`covers`、生成物が最新か |
+
+各テストが確かめる文書の主張は [文書を確かめるテスト](fitness-functions.md) を参照する。
+
 [全体アーキテクチャに戻る](README.md)

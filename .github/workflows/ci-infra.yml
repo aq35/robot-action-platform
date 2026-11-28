@@ -5,11 +5,14 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/ci-infra.yml"
+      # The architecture tests read the ledger's gRPC port from here (ADR 0006).
+      - "services/ledger-service/cmd/ledger-service/main.go"
   push:
     branches: [main]
     paths:
       - "infra/**"
       - ".github/workflows/ci-infra.yml"
+      - "services/ledger-service/cmd/ledger-service/main.go"
 
 jobs:
   synth:
@@ -24,4 +27,6 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run build
+      # Architecture fitness functions (ADR 0003, 0006) and the cdk-nag ratchet.
+      - run: npm test
       - run: npx cdk synth --quiet
