@@ -30,6 +30,7 @@ covers:
 | [ADR 0017](../adr/0017-ledger-database-deletion-protection.md) 台帳 DB を削除から守る | [architecture.test.ts](../../infra/test/architecture.test.ts) | 既定で削除保護が有効で、スタックを消してもスナップショットが残ること。明示したときだけ削除できること |
 | テスト用の Postgres と本番の版を揃える | [architecture.test.ts](../../infra/test/architecture.test.ts) | CI・README・テスト用の部品にある Postgres のイメージの版が、Aurora のエンジンの版と同じであること |
 | ログを無期限に残さない | [architecture.test.ts](../../infra/test/architecture.test.ts) | すべてのロググループに保持期間があり、CodeBuild が既定のロググループを使わないこと |
+| [ADR 0027](../adr/0027-compatible-database-releases.md) 移行とデプロイで同じイメージを使う | [architecture.test.ts](../../infra/test/architecture.test.ts) | 両ステージが同じビルド成果物を受け取り、移行タスク定義をダイジェストで固定する設定であること |
 | gRPC が止まったタスクに流さない | [readiness_test.go](../../pkg/httpserver/readiness_test.go) | readiness のチェックが1つでも失敗したら 503 を返すこと。ledger-service は gRPC の稼働をこのチェックに入れている |
 | AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
 

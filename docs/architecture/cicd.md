@@ -22,6 +22,10 @@ covers:
 
 ## 初回デプロイの順序（ブートストラップ）
 
+リリースの Build は ECR の成果物からイメージダイジェストを固定する。Migrate と Deploy は同じ Build 成果物を使う。
+移行用タスク定義は実行ごとに登録される。古いリビジョンの整理は運用側で行う。
+AWS 上のリリース競合と旧新互換性は [ADR 0027](../adr/0027-compatible-database-releases.md) の手順で検証する。
+
 1. `GithubOidcProviderStack`(シングルトン)
 2. 各サービスについて: `Ecr-<name>` → `GithubOidcRole-<name>`(出力されたロールARNをGitHubの`<name>-deploy`環境変数`AWS_DEPLOY_ROLE_ARN`に設定) → (DBがあれば)`Database-<name>` → `Service-<name>` → `Pipeline-<name>`
 3. `NetworkStack` / `AuthStack` / `AppConfigStack`は共有のため、上記のどこかで一度だけデプロイされていればよい(`cdk deploy --all`で依存関係はCDKが解決する)
@@ -55,3 +59,6 @@ cdk-nag の基準には、その構成で既知の指摘が複製された分を
 台帳の SQL マイグレーションがプロフィール行を検出したら、パイプラインを止めて移行を計画する。
 
 [全体アーキテクチャに戻る](README.md)
+
+移行用 CodeBuild ロールの `ecs:RunTask` は、対象クラスターと各サービスの移行専用タスク定義ファミリーに限定する。
+リビジョンは実行時に発行するため、ARN のリビジョン部分にはワイルドカードを使う。
