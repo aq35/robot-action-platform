@@ -23,7 +23,9 @@ gh pr create --base main --web
 ```
 
 ブラウザで取り込み先（base）が `main`、変更元（compare）が自分の作業ブランチであることを確認します。
-タイトルに変更内容を書き、本文に目的、主な変更、確認したテストを記載して **Create pull request** を押します。
+タイトルに変更内容を書き、本文に自動表示される [PR テンプレート](../../.github/pull_request_template.md) に沿って、目的、主な変更、確認結果を記載します。
+テンプレートはデフォルトブランチの `main` に入ると、ブラウザで新しい PR を作成するときに GitHub が読み込みます。
+本文を確認して **Create pull request** を押します。
 ターミナルから対話形式で作成する場合は `gh pr create --base main` を使います。
 
 ## 3. 差分、レビュー、CI を確認する
