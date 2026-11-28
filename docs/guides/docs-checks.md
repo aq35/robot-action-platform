@@ -1,7 +1,7 @@
 # ドキュメントの自動チェック
 
 **規則は文書に書き、CI はその文書を読んで確かめる。** 規則を変えるときは、スクリプトではなく文書の表を直す。
-PR ごとに [check_docs.py](../../.github/scripts/check_docs.py) が `docs/` とリポジトリ直下の README.md を検査する。
+PR ごとに [check_docs.py](../../.github/scripts/check_docs.py) が `docs/` と、リポジトリ直下の README.md・AGENTS.md を検査する。
 スクリプト自体の正しさは [test_check_docs.py](../../.github/scripts/test_check_docs.py) で確かめる。
 
 ## 検査の一覧

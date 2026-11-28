@@ -1,4 +1,4 @@
-"""Check docs/ and the root README.md against the repository's documentation rules.
+"""Check docs/, the root README.md and AGENTS.md against the repository's documentation rules.
 
 The rules are read from the documents themselves, so they live in one place:
 - terms and status labels: docs/guides/writing-docs.md
@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 GUIDE_REL = "docs/guides/writing-docs.md"
 ADR_INDEX_REL = "docs/adr/README.md"
 README_REL = "README.md"
+AGENTS_REL = "AGENTS.md"
+ROOT_PAGES = (README_REL, AGENTS_REL)
 MAX_LINES = 100
 LIST_WARN_COMMAS = 5
 
@@ -40,9 +42,9 @@ ADR_LINK_RE = re.compile(r"\[(\d{4})\]\((\d{4}-[^/]+\.md)\)")
 # --- reading documents -------------------------------------------------------
 
 def doc_pages():
-    """All checked pages: the root README.md and every Markdown file under docs/."""
-    readme = ROOT / README_REL
-    return ([readme] if readme.exists() else []) + sorted((ROOT / "docs").rglob("*.md"))
+    """All checked pages: the root README.md and AGENTS.md, and every Markdown file under docs/."""
+    roots = [ROOT / name for name in ROOT_PAGES if (ROOT / name).exists()]
+    return roots + sorted((ROOT / "docs").rglob("*.md"))
 
 
 def rel(page):
@@ -156,7 +158,7 @@ def untracked_files():
 
 
 def added_lines(base):
-    diff = git("diff", "--unified=0", "--no-color", merge_base(base), "--", "docs/*.md", README_REL)
+    diff = git("diff", "--unified=0", "--no-color", merge_base(base), "--", "docs/*.md", *ROOT_PAGES)
     path, lineno = None, 0
     for line in diff.splitlines():
         if line.startswith("+++ "):
@@ -324,7 +326,7 @@ def check_size(paths):
     warnings = 0
     for path in sorted(paths):
         page = ROOT / path
-        if path != README_REL and page.exists() and not is_generated(path):
+        if path not in ROOT_PAGES and page.exists() and not is_generated(path):
             count = len(page.read_text(encoding="utf-8").splitlines())
             if count > MAX_LINES:
                 print(f"::warning file={path}::{count}行ある（目安は{MAX_LINES}行まで）。節を別の文書に分けられないか確認する")

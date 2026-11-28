@@ -9,7 +9,8 @@ covers:
 # 文書を確かめるテスト
 
 【現行】文書に書いた決定・要件・ギャップのうち、機械で確かめられるものはテストにしている。
-テストが通っている限り、文書の主張は正しい。食い違えば CI が落ちる。
+テストが通っている限り、下の表に挙げた主張は正しい。食い違えば CI が落ちる。
+表にない主張は、テストでは確かめていない。人が読んで確かめる。
 仕組みそれぞれの考え方は [文書を確かめる仕組み](../glossary/docs-as-tests.md)、使い分けは [ドキュメントの書き方](../guides/writing-docs.md#文書をテストで確かめる) を参照する。
 
 ## ADR の決定（フィットネス関数）
@@ -18,7 +19,7 @@ covers:
 | --- | --- | --- |
 | [ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md) 台帳のコア操作は内部専用 | [architecture.test.ts](../../infra/test/architecture.test.ts) | インターネットから gRPC ポートへ届く入口、ALB のリスナー、公開ポートがないこと。ポート番号は ledger-service の main.go から読む |
 | [ADR 0003](../adr/0003-per-service-pipeline.md) 権限はサービスごと | [architecture.test.ts](../../infra/test/architecture.test.ts) | OIDC ロールが自分の GitHub Environment だけを信頼し、自分の ECR だけに push できること |
-| [ADR 0011](../adr/0011-authorization-permission-based.md) ロール名で判定しない | [adr0011_test.go](../../pkg/authz/adr0011_test.go) | Go のコードにロール名の比較がないこと |
+| [ADR 0011](../adr/0011-authorization-permission-based.md) ロール名で判定しない | [adr0011_test.go](../../pkg/authz/adr0011_test.go) | Go のコードに、ロール名を比べる代表的な書き方（`role == "..."`、`HasRole(` など）がないこと。それ以外の書き方は検出できない |
 | [ADR 0011](../adr/0011-authorization-permission-based.md) のサンプルポリシー | [example_test.go](../../pkg/authz/example_test.go) | ADR の例が今の `authz` で動くこと（godoc にも表示される） |
 | AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
 
