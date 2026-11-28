@@ -37,7 +37,7 @@ covers:
 | [0023](../adr/0023-payment-flow-observability.md) | 分散トレース、業務指標と通知、公開経路の障害演習 |
 | [0024〜0025](../adr/README.md) | セル分割は条件成立まで対象外。月額課金で使う識別子の名前空間は業務フロー実装時に検証する |
 | [0026](../adr/0026-ledger-recovery-readiness.md) | RPO・RTO の合意、復元、照合、受付停止の演習 |
-| [0027](../adr/0027-compatible-database-releases.md) | 同一ダイジェストでの移行とデプロイ、旧新共存・切り戻しの試験 |
+| [0027](../adr/0027-compatible-database-releases.md) | 同一ダイジェストを使う構成は実装済み。AWS 上の競合、旧新共存と切り戻しは未検証 |
 | [0028](../adr/0028-profile-erasure-and-retention.md) | 保持・削除の記録、復元後の再適用、退会後の照会権限 |
 
 | ADR | 残っている範囲 | 着手するきっかけ |

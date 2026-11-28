@@ -148,6 +148,25 @@ describe.each(['rolling', 'blueGreen'])('ADR 0014: インターネットから�
   });
 });
 
+describe.each(['rolling', 'blueGreen'])('ADR 0027: リリース成果物が移行イメージを決める [%s]', (strategy) => {
+  test('移行ステージはデプロイと同じ成果物を読み、ダイジェスト固定のタスク定義を起動する', () => {
+    const { services } = build({ deploymentStrategy: strategy });
+    const ledger = services.find(({ config }) => config.name === 'ledger-service')!;
+    const template = Template.fromStack(ledger.pipeline);
+    const [pipeline] = resourcesOf(template, 'AWS::CodePipeline::Pipeline');
+    const stages = pipeline.Properties!.Stages;
+    const buildAction = stages.find((stage: any) => stage.Name === 'Build').Actions[0];
+    const migrate = stages.find((stage: any) => stage.Name === 'Migrate').Actions[0];
+    const deploy = stages.find((stage: any) => stage.Name === 'Deploy').Actions[0];
+    expect(migrate.InputArtifacts).toEqual(buildAction.OutputArtifacts);
+    expect(deploy.InputArtifacts).toEqual(buildAction.OutputArtifacts);
+    const specs = resourcesOf(template, 'AWS::CodeBuild::Project')
+      .map((project) => JSON.stringify(project.Properties?.Source?.BuildSpec));
+    expect(specs.some((spec) => spec.includes('ImageDigest') && spec.includes('pinned-image.txt'))).toBe(true);
+    expect(specs.some((spec) => spec.includes('cat pinned-image.txt') && spec.includes('MIGRATION_TASK_ARN'))).toBe(true);
+  });
+});
+
 describe('ADR 0019: プロフィールと台帳の所有境界', () => {
   test('専用 DB を持ち、Admin のプロフィール参照は user-service へ送る', () => {
     const { services } = build();
