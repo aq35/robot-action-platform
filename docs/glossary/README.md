@@ -1,6 +1,7 @@
 # プロジェクト用語集
 
 <!-- AUTO_IMAGE: glossary-top -->
+<img src="../assets/glossary-top.png" alt="" width="220" />
 <!-- /AUTO_IMAGE -->
 
 - [信頼性と安全性](03-reliability-and-safety.md)
