@@ -37,6 +37,16 @@
 書き方のルールは [ドキュメントの書き方](guides/writing-docs.md) を参照する。
 最初にコードを動かすには [ローカルでの動作確認](../README.md#ローカルでの動作確認) を参照する。
 
+### GitHub の閲覧 URL を取得する
+
+[URL 出力コマンド](../scripts/docs-urls.py) に `docs/` 配下のファイルを指定すると、GitHub の `main` で開く URL が表示される。
+絶対パスとリポジトリからの相対パスを指定できる。引数を省略すると、手元の `origin/main` にある `docs/` 配下の全ファイルの URL が1行ずつ表示される。
+
+```bash
+git fetch origin
+python3 scripts/docs-urls.py docs/adr/0001-initial-architecture.md
+```
+
 ### 種類と置き場所
 
 | 種類 | フォルダ | 書くこと | 書かないこと |
