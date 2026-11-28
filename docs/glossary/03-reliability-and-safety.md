@@ -1,6 +1,7 @@
 # 信頼性と安全性
 
 <!-- AUTO_IMAGE: glossary-safety -->
+<img src="../assets/glossary-safety.png" alt="" width="220" />
 <!-- /AUTO_IMAGE -->
 
 ## 冪等性（Idempotency）

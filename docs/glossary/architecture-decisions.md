@@ -1,6 +1,7 @@
 # ADR（アーキテクチャ決定記録）
 
 <!-- AUTO_IMAGE: glossary-adr -->
+<img src="../assets/glossary-adr.jpg" alt="" width="220" />
 <!-- /AUTO_IMAGE -->
 
 ADR は Architecture Decision Record の略で、重要な設計判断と、その理由を後からたどれるようにする短い記録です。
