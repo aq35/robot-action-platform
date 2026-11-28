@@ -1,0 +1,8 @@
+go 1.26.11
+
+use (
+	./pkg
+	./services/admin-bff
+	./services/ledger-service
+	./services/sample-service
+)

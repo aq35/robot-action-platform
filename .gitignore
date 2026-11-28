@@ -1,0 +1,11 @@
+# Go
+services/**/*.exe
+services/**/*.test
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Personal working notes, not project documentation
+命令書/

@@ -1,0 +1,22 @@
+name: CI/CD (sample-service)
+
+on:
+  pull_request:
+    paths:
+      - "services/sample-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-sample-service.yml"
+      - ".github/workflows/service-release.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/sample-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-sample-service.yml"
+      - ".github/workflows/service-release.yml"
+
+jobs:
+  release:
+    uses: ./.github/workflows/service-release.yml
+    with:
+      service_name: sample-service

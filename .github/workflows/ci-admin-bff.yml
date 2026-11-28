@@ -1,0 +1,22 @@
+name: CI/CD (admin-bff)
+
+on:
+  pull_request:
+    paths:
+      - "services/admin-bff/**"
+      - "pkg/**"
+      - ".github/workflows/ci-admin-bff.yml"
+      - ".github/workflows/service-release.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/admin-bff/**"
+      - "pkg/**"
+      - ".github/workflows/ci-admin-bff.yml"
+      - ".github/workflows/service-release.yml"
+
+jobs:
+  release:
+    uses: ./.github/workflows/service-release.yml
+    with:
+      service_name: admin-bff

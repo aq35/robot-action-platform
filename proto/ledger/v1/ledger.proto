@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package ledger.v1;
+
+option go_package = "github.com/kazumahosobe/turbo-octo-funicular/pkg/ledgerpb";
+
+// LedgerService is the internal-only contract for the ledger's core
+// primitives (see docs/adr/0006). It is called by internal services only
+// (e.g. a future transaction-service) — never by a frontend or third party.
+// The ledger holds no business logic: callers must already have translated
+// their business rules into "move this amount from account A to account B".
+service LedgerService {
+  // Records a double-entry journal entry. Callers must set idempotency_key
+  // so a retry of the same logical transfer never posts twice.
+  rpc PostJournalEntry(PostJournalEntryRequest) returns (PostJournalEntryResponse);
+
+  // Creates a ledger account for an existing user.
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+
+  // Returns an account's current balance.
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
+
+  // Lists journal entries affecting an account, most recent first.
+  rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
+}
+
+message PostJournalEntryRequest {
+  string idempotency_key = 1;
+  string debit_account_id = 2;
+  string credit_account_id = 3;
+  int64 amount_minor_units = 4; // smallest currency unit, e.g. cents — never a float
+  string currency = 5; // ISO 4217, e.g. "JPY", "USD"
+  string description = 6;
+}
+
+message PostJournalEntryResponse {
+  string entry_id = 1;
+}
+
+message CreateAccountRequest {
+  string owner_user_id = 1; // ledger-service's users.id
+  string currency = 2;
+}
+
+message CreateAccountResponse {
+  string account_id = 1;
+}
+
+message GetBalanceRequest {
+  string account_id = 1;
+}
+
+message GetBalanceResponse {
+  int64 balance_minor_units = 1;
+  string currency = 2;
+}
+
+message ListEntriesRequest {
+  string account_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListEntriesResponse {
+  repeated JournalEntry entries = 1;
+  string next_page_token = 2;
+}
+
+message JournalEntry {
+  string entry_id = 1;
+  string debit_account_id = 2;
+  string credit_account_id = 3;
+  int64 amount_minor_units = 4;
+  string currency = 5;
+  string description = 6;
+  string created_at = 7; // RFC3339
+}

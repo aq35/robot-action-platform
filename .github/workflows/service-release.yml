@@ -1,0 +1,68 @@
+name: Service CI/CD
+
+# Reusable workflow: one call site per microservice (see ci-<service>.yml).
+# Adding a new service means adding a new thin caller workflow, not copying this file.
+on:
+  workflow_call:
+    inputs:
+      service_name:
+        required: true
+        type: string
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/${{ inputs.service_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/${{ inputs.service_name }}/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...
+
+  docker-build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build \
+            -f services/${{ inputs.service_name }}/Dockerfile \
+            -t ${{ inputs.service_name }}:${{ github.sha }} \
+            .
+
+  # Pushes to ECR; that service's own CodePipeline (ServicePipelineStack) picks
+  # up the new image via an EventBridge rule and rolls it out to ECS.
+  # See docs/adr/0002 and docs/adr/0003.
+  push-to-ecr:
+    needs: [test, docker-build]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Scopes the OIDC role assumption to this service only (GithubOidcRoleStack
+    # trusts `repo:<repo>:environment:<service>-deploy`). Create this GitHub
+    # Environment once per service and set AWS_DEPLOY_ROLE_ARN on it.
+    environment: ${{ inputs.service_name }}-deploy
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr-login
+      - run: |
+          IMAGE_URI="${{ steps.ecr-login.outputs.registry }}/${{ inputs.service_name }}"
+          docker build \
+            -f services/${{ inputs.service_name }}/Dockerfile \
+            -t "$IMAGE_URI:${{ github.sha }}" \
+            -t "$IMAGE_URI:latest" \
+            .
+          docker push "$IMAGE_URI:${{ github.sha }}"
+          docker push "$IMAGE_URI:latest"

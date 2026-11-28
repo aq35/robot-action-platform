@@ -1,0 +1,22 @@
+name: CI/CD (ledger-service)
+
+on:
+  pull_request:
+    paths:
+      - "services/ledger-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-ledger-service.yml"
+      - ".github/workflows/service-release.yml"
+  push:
+    branches: [main]
+    paths:
+      - "services/ledger-service/**"
+      - "pkg/**"
+      - ".github/workflows/ci-ledger-service.yml"
+      - ".github/workflows/service-release.yml"
+
+jobs:
+  release:
+    uses: ./.github/workflows/service-release.yml
+    with:
+      service_name: ledger-service
