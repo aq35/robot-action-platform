@@ -5,6 +5,7 @@
 <!-- /AUTO_IMAGE -->
 
 - [信頼性と安全性](03-reliability-and-safety.md)
+- [ADR（アーキテクチャ決定記録）](architecture-decisions.md)
 
 ## 画像の追加・差し替え
 
@@ -12,6 +13,7 @@
 | --- | --- |
 | 用語集トップ | `docs/assets/glossary-top.png` |
 | 信頼性と安全性 | `docs/assets/glossary-safety.gif` |
+| ADR（アーキテクチャ決定記録） | `docs/assets/glossary-adr.png` |
 | Git コマンド逆引き集 | `docs/assets/git-guide.png` |
 | 作業ブランチを初めて push する | `docs/assets/git-first-push.png` |
 

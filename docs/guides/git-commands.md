@@ -29,6 +29,8 @@ git push -u origin HEAD
 `path/to/file` は変更したファイルに置き換えます。
 GitHub で作業ブランチから `main` への PR を開きます。
 
+PR を作成し、レビューと CI を確認して取り込む流れは [Pull Request を作成してマージする](github-pull-request.md) を参照してください。
+
 コミットメッセージの形式と例は [コミットメッセージの書き方](git-commit-messages.md) を参照してください。
 
 初回の push と追跡先の仕組みは [作業ブランチを初めて push する](git-first-push.md) を参照してください。
@@ -44,6 +46,8 @@ git merge origin/main
 
 競合が起きたら `git status` で対象を確認し、修正後に `git add -- path/to/file` と `git merge --continue` を実行します。
 開始前に作業ツリーを空にしておけば、途中で取り込みを取りやめるときは `git merge --abort` を使えます。
+
+取り込みが始まる前に止まった場合や、競合を解決する詳しい手順は [git pull が止まったときの対処](git-pull-conflicts.md) を参照してください。
 
 ## 困ったとき
 
