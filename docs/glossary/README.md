@@ -6,6 +6,7 @@
 
 - [信頼性と安全性](03-reliability-and-safety.md)
 - [ADR（アーキテクチャ決定記録）](architecture-decisions.md)
+- [gRPC（サービス間の遠隔呼び出し）](grpc.md)
 
 ## 画像の追加・差し替え
 
@@ -14,6 +15,8 @@
 | 用語集トップ | `docs/assets/glossary-top.png` |
 | 信頼性と安全性 | `docs/assets/glossary-safety.gif` |
 | 冪等性（Idempotency） | `docs/assets/glossary-idempotency.png` |
+| gRPC の HTTP/2 と接続の再利用 | `docs/assets/glossary-http2.png` |
+| gRPC の連想キーワード | `docs/assets/glossary-grpc-bond.png` |
 | ADR（アーキテクチャ決定記録） | `docs/assets/glossary-adr.png` |
 | Git コマンド逆引き集 | `docs/assets/git-guide.png` |
 | 作業ブランチを初めて push する | `docs/assets/git-first-push.png` |

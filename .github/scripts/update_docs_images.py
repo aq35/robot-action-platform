@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = {
+    "glossary-grpc-bond": "docs/glossary/grpc.md",
+    "glossary-http2": "docs/glossary/grpc.md",
     "glossary-idempotency": "docs/glossary/03-reliability-and-safety.md",
     "git-ff-only": "docs/guides/git-pull-conflicts.md",
     "git-pull-conflicts": "docs/guides/git-pull-conflicts.md",
