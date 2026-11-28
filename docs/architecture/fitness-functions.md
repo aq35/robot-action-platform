@@ -20,7 +20,7 @@ covers:
 | 決定 | テスト | 確かめていること |
 | --- | --- | --- |
 | [ADR 0006](../adr/0006-ledger-core-internal-only-boundary.md) 台帳のコア操作は内部専用 | [architecture.test.ts](../../infra/test/architecture.test.ts) | インターネットから gRPC ポートへ届く入口、ALB のリスナー、公開ポートがないこと。ポート番号は ledger-service の main.go から読む |
-| [ADR 0003](../adr/0003-per-service-pipeline.md) 権限はサービスごと | [architecture.test.ts](../../infra/test/architecture.test.ts) | OIDC ロールが自分の GitHub Environment だけを信頼し、自分の ECR だけに push できること |
+| [ADR 0003](../adr/0003-per-service-pipeline.md) 権限はサービスごと | [architecture.test.ts](../../infra/test/architecture.test.ts) | OIDC ロールが自分の GitHub Environment だけを信頼し、自分の ECR だけに push できること。信頼するリポジトリ名が、実際の GitHub のリポジトリと一致すること |
 | [ADR 0011](../adr/0011-authorization-permission-based.md) ロール名で判定しない | [adr0011_test.go](../../pkg/authz/adr0011_test.go) | Go のコードに、ロール名を比べる代表的な書き方（`role == "..."`、`HasRole(` など）がないこと。それ以外の書き方は検出できない |
 | [ADR 0011](../adr/0011-authorization-permission-based.md) のサンプルポリシー | [example_test.go](../../pkg/authz/example_test.go) | ADR の例が今の `authz` で動くこと（godoc にも表示される） |
 | [ADR 0014](../adr/0014-cloudfront-https-and-internal-alb.md) 外からは CloudFront の HTTPS だけ | [architecture.test.ts](../../infra/test/architecture.test.ts) | 公開 ALB とインターネットからの入口がないこと。CloudFront が HTTPS に転送し、API をキャッシュしないこと。サービス間は内部 ALB を使うこと |

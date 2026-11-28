@@ -15,6 +15,9 @@ import { ServicePipelineStack } from './pipeline-stack';
 // its own ECR repo, OIDC deploy role, ECS service and release pipeline all
 // follow. Set `database` if the service owns its own Aurora database
 // (database-per-service — see docs/adr/0004).
+/** The GitHub repository whose Actions may push images (owner/name). */
+export const DEFAULT_REPO = 'aq35/turbo-octo-funicular';
+
 export interface ServiceConfig {
   name: string;
   containerPort: number;
@@ -57,7 +60,9 @@ function serviceUrlEnvVarName(serviceName: string): string {
 export function buildApp(app: cdk.App, services: ServiceConfig[] = SERVICES): ServiceStacks[] {
   const env = { account: process.env.CDK_DEFAULT_ACCOUNT, region: process.env.CDK_DEFAULT_REGION };
 
-  const repo = app.node.tryGetContext('repo') ?? 'kazumahosobe/turbo-octo-funicular';
+  // NOTE: must equal the GitHub repository (owner/name); the OIDC roles trust only it.
+  // An infra test compares this with the actual remote (GITHUB_REPOSITORY in CI).
+  const repo = app.node.tryGetContext('repo') ?? DEFAULT_REPO;
   // cdk deploy -c deploymentStrategy=blueGreen   (default: rolling)
   const deploymentStrategy: DeploymentStrategy =
     app.node.tryGetContext('deploymentStrategy') === 'blueGreen' ? 'blueGreen' : 'rolling';

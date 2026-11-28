@@ -50,6 +50,6 @@
 
 ## 【未決】ユーザーが決めること
 
-- LICENSE: 公開するか、どのライセンスにするか。
-- Dependabot: 依存の更新の PR を、どの頻度で、どこまでまとめて受け取るか。
-- SECURITY.md: 脆弱性の報告をどこで受けるか。
+- LICENSE: どのライセンスにするか（リポジトリは公開されている）。
+
+Dependabot は [dependabot.yml](../../.github/dependabot.yml)、脆弱性の報告の窓口は [SECURITY.md](../../SECURITY.md) で決めた。

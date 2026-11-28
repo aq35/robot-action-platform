@@ -1,0 +1,59 @@
+# Dependency updates. Policy: few, grouped PRs on a fixed rhythm, so updates
+# get reviewed instead of piling up.
+# - Monthly. Minor and patch updates are grouped into one PR per ecosystem.
+# - Major updates are not grouped: each may break something and gets its own PR.
+# - Security fixes do not wait for the schedule. They come as separate PRs once
+#   "Dependabot security updates" is enabled in the repository settings.
+# Every PR runs the usual CI (unit, integration, CDK architecture and cdk-nag tests).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /pkg
+      - /services/sample-service
+      - /services/ledger-service
+      - /services/admin-bff
+    schedule:
+      interval: monthly
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /infra
+    schedule:
+      interval: monthly
+    groups:
+      # CDK pieces move together; a cdk-nag update may change the ratchet baseline.
+      aws-cdk:
+        patterns: ["aws-cdk", "aws-cdk-lib", "constructs", "cdk-nag"]
+        update-types: [minor, patch]
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: docker
+    directories:
+      - /services/sample-service
+      - /services/ledger-service
+      - /services/admin-bff
+    schedule:
+      interval: monthly
+    groups:
+      base-images:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"

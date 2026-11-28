@@ -5,9 +5,10 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { execSync } from 'node:child_process';
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
-import { buildApp, ServiceStacks } from '../lib/app';
+import { buildApp, DEFAULT_REPO, ServiceStacks } from '../lib/app';
 import { POSTGRES_ENGINE_VERSION } from '../lib/database-stack';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -194,5 +195,24 @@ describe('ログを無期限に残さない', () => {
   test.each(allTemplates(app))('%s: CodeBuild が既定の（無期限の）ロググループを使わない', (_name, template) => {
     const projects = resourcesOf(template, 'AWS::CodeBuild::Project');
     expect(projects.filter((p) => !p.Properties?.LogsConfig?.CloudWatchLogs?.GroupName)).toEqual([]);
+  });
+});
+
+describe('OIDC ロールが信頼するのは実際のリポジトリ', () => {
+  /** owner/name of this checkout: GITHUB_REPOSITORY in Actions, otherwise the origin remote. */
+  function actualRepo(): string | undefined {
+    if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+    try {
+      const url = execSync('git remote get-url origin', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+      return url.match(/github\.com[:/](.+?)(?:\.git)?$/)?.[1];
+    } catch {
+      return undefined;
+    }
+  }
+
+  test('既定のリポジトリ名が GitHub のリポジトリと一致する（ずれると CI が AWS のロールを引き受けられない）', () => {
+    const repo = actualRepo();
+    if (!repo) return; // no remote (e.g. a bare export): nothing to compare
+    expect(DEFAULT_REPO).toBe(repo);
   });
 });
