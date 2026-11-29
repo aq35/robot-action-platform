@@ -92,7 +92,7 @@ docs/                    文書。全体の地図は docs/README.md
 | サービス | 役割 | 外部からの入口 | DB |
 |---|---|---|---|
 | `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | CloudFront の HTTPS（Cognito 認証） | なし |
-| `ledger-service` | 台帳コア | HTTP はヘルスチェックのみ。gRPC は内部専用（未配線） | 専用 Aurora PostgreSQL |
+| `ledger-service` | 台帳コア([複式簿記の基本](../guides/ledger-double-entry-basics.md)) | HTTP はヘルスチェックのみ。gRPC は内部専用（未配線） | 専用 Aurora PostgreSQL |
 | `user-service` | プロフィール管理と参照時の認可 | CloudFront の HTTPS（Cognito 認証） | 専用 Aurora PostgreSQL |
 | `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で `user-service` のプロフィールを集約 | CloudFront の HTTPS（Cognito 認証） | なし |
 | 業務サービス【案】 | 注文と決済連携を同一サービス内のモジュールに置き、確定した取引を台帳へ渡す。[世界展開の設計](../design/global-expansion.md#初期検証で増やさないもの) | 未構成 | 未決 |
