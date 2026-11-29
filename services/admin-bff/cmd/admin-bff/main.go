@@ -8,25 +8,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/99designs/gqlgen/graphql/handler"
-	"github.com/99designs/gqlgen/graphql/handler/extension"
-	"github.com/99designs/gqlgen/graphql/handler/lru"
-	"github.com/99designs/gqlgen/graphql/handler/transport"
-	"github.com/99designs/gqlgen/graphql/playground"
-	"github.com/vektah/gqlparser/v2/ast"
 	_ "go.uber.org/automaxprocs"
 
+	"github.com/kazumahosobe/turbo-octo-funicular/pkg/adminpb/adminpbconnect"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/authmw"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/httpserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/pkg/observability"
-	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/graph"
+	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/adminserver"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/reqctx"
 	"github.com/kazumahosobe/turbo-octo-funicular/services/admin-bff/internal/userclient"
 )
 
-// requestTimeout bounds the whole /query request (GraphQL resolution,
-// including its call to user-service). Must be longer than
-// userclient.callTimeout, giving slack for admin-bff's own work.
+// requestTimeout bounds the whole admin.v1.AdminService call (including its
+// call to user-service). Must be longer than userclient.callTimeout, giving
+// slack for admin-bff's own work.
 const requestTimeout = 8 * time.Second
 
 // withBearerToken stashes the raw Authorization header in context (for
@@ -39,18 +34,40 @@ func withBearerToken(next http.Handler) http.Handler {
 	})
 }
 
-// routes wires admin-bff's HTTP endpoints. query is the authenticated GraphQL
-// handler. Kept separate from main so tests can exercise the real routing.
-func routes(readiness *httpserver.Readiness, query http.Handler) *http.ServeMux {
+// withCORS lets a single browser origin read admin.v1.AdminService
+// responses. It does not replace authmw.RequireAuth: a request without a
+// valid Cognito JWT still gets 401 regardless of origin. origin is unset by
+// default (ADMIN_UI_ORIGIN), which keeps today's behavior — no CORS headers
+// at all, so only a same-origin or server-to-server caller can read a
+// response. Never set this to "*"; a wildcard origin would let any page's
+// script read a response if it ever got hold of a caller's bearer token.
+func withCORS(origin string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if origin == "" {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Connect-Protocol-Version")
+			w.Header().Set("Vary", "Origin")
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// routes wires admin-bff's HTTP endpoints. adminPath and admin are the
+// authenticated admin.v1.AdminService handler and its mount path. Kept
+// separate from main so tests can exercise the real routing.
+func routes(readiness *httpserver.Readiness, adminPath string, admin http.Handler) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health/live", httpserver.LiveHandler)
 	mux.HandleFunc("GET /health/ready", readiness.Handler())
-	// Dev convenience; consider disabling the playground in production.
-	// Tracked in docs/architecture/known-gaps.md (TestKnownGap_PlaygroundIsServedAtRoot).
-	// "/{$}" matches only the root path. A bare "GET /" would conflict with
-	// "/query" under Go 1.22+ routing and panic at startup.
-	mux.Handle("GET /{$}", playground.Handler("Admin BFF GraphQL playground", "/query"))
-	mux.Handle("/query", query)
+	mux.Handle(adminPath, admin)
 	return mux
 }
 
@@ -73,20 +90,13 @@ func main() {
 		log.Fatalf("failed to initialize JWT verifier: %v", err)
 	}
 
-	resolver := &graph.Resolver{UserClient: userclient.New(userServiceURL)}
-	srv := handler.New(graph.NewExecutableSchema(graph.Config{Resolvers: resolver}))
-	srv.AddTransport(transport.Options{})
-	srv.AddTransport(transport.GET{})
-	srv.AddTransport(transport.POST{})
-	srv.SetQueryCache(lru.New[*ast.QueryDocument](1000))
-	srv.Use(extension.Introspection{})
-	srv.Use(extension.AutomaticPersistedQuery{Cache: lru.New[string](100)})
+	adminPath, adminHandler := adminpbconnect.NewAdminServiceHandler(adminserver.New(userclient.New(userServiceURL)))
+	admin := withCORS(os.Getenv("ADMIN_UI_ORIGIN"))(httpserver.TimeoutMiddleware(requestTimeout)(withBearerToken(authmw.RequireAuth(verifier)(adminHandler))))
 
 	readiness := httpserver.NewReadiness()
-	query := httpserver.TimeoutMiddleware(requestTimeout)(withBearerToken(authmw.RequireAuth(verifier)(srv)))
 
 	addr := ":8080"
-	httpSrv := &http.Server{Addr: addr, Handler: observability.Middleware(observability.NewLogger("admin-bff"))(routes(readiness, query))}
+	httpSrv := &http.Server{Addr: addr, Handler: observability.Middleware(observability.NewLogger("admin-bff"))(routes(readiness, adminPath, admin))}
 	log.Printf("admin-bff listening on %s", addr)
 	if err := httpserver.Run(httpSrv, readiness, 10*time.Second, 20*time.Second, nil); err != nil {
 		log.Fatal(err)

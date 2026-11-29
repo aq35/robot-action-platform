@@ -1,0 +1,60 @@
+<!--
+  Reference example only — not part of any ADR's scope.
+  Vue/React frontend implementation is explicitly out of scope
+  (see docs/adr/0007-admin-bff-graphql.md and docs/adr/0029-admin-bff-connect-rpc.md
+  backgrounds). This shows how a browser client calls admin-bff's
+  Connect-RPC contract (plain JSON over HTTP, no grpc-web proxy needed) and
+  how CORS applies when the page and admin-bff are on different origins.
+  See ../../docs/design/admin-console.md and this directory's README.md.
+-->
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>admin-bff Connect-RPC demo (Vue 3)</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<style>
+  body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; }
+  pre { background: #111; color: #0f0; padding: 1rem; white-space: pre-wrap; }
+  button { font-size: 1rem; padding: 0.5rem 1rem; }
+  input { width: 100%; box-sizing: border-box; padding: 0.4rem; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>admin-bff GetMe demo (Vue 3)</h1>
+  <p>このページ自身のオリジンと admin-bff(デフォルトでは http://localhost:8080)が別オリジンの場合、CORS の挙動を再現できます。</p>
+  <label>Cognito の JWT(任意。空のままなら 401 になるのが正しい動作)</label>
+  <input v-model="token" placeholder="eyJhbGciOi...">
+  <p></p>
+  <button @click="callGetMe">admin.v1.AdminService/GetMe を呼ぶ</button>
+  <pre>{{ result }}</pre>
+</div>
+<script>
+const { createApp, ref } = Vue;
+createApp({
+  setup() {
+    const token = ref("");
+    const result = ref("(まだ呼んでいません)");
+    async function callGetMe() {
+      result.value = "呼び出し中...";
+      const headers = { "Content-Type": "application/json" };
+      if (token.value) headers["Authorization"] = "Bearer " + token.value;
+      try {
+        const res = await fetch("http://localhost:8080/admin.v1.AdminService/GetMe", {
+          method: "POST",
+          headers,
+          body: "{}",
+        });
+        const text = await res.text();
+        result.value = `status: ${res.status}\n${text}`;
+      } catch (e) {
+        result.value = `fetch failed (CORS でブロックされた可能性): ${e}`;
+      }
+    }
+    return { token, result, callGetMe };
+  }
+}).mount("#app");
+</script>
+</body>
+</html>

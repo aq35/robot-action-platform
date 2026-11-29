@@ -30,7 +30,7 @@
   - `sample-service/` — Cognito認証付きのサンプルHTTP API(`/health`, `/me`)
   - `ledger-service/` — 台帳サービス。HTTP はヘルスチェックのみ。記帳・残高照会は内部 gRPC で提供する（[ADR 0006](docs/adr/0006-ledger-core-internal-only-boundary.md)）
   - `user-service/` — プロフィール API と専用 Aurora PostgreSQL を持つ（[ADR 0019](docs/adr/0019-user-profile-service-boundary.md)）
-  - `admin-bff/` — 管理画面用のGraphQL BFF(`gqlgen`)。Cognitoトークンを素通しして`user-service`を呼び、集約する([ADR 0007](docs/adr/0007-admin-bff-graphql.md))
+  - `admin-bff/` — 管理画面用のBFF。契約は`.proto`(Connect-RPC)。Cognitoトークンを素通しして`user-service`を呼び、集約する([ADR 0029](docs/adr/0029-admin-bff-connect-rpc.md))
 - `infra/` — AWS CDK(TypeScript)。共有: `NetworkStack` / `AuthStack`(Cognito) / `AppConfigStack` / `GithubOidcProviderStack`。サービスごと(`infra/lib/app.ts`の`SERVICES`): `EcrStack` / `GithubOidcRoleStack` / `FargateServiceStack` / `ServicePipelineStack` / (DBを持つ場合)`DatabaseStack` / (他サービスを呼ぶ場合)`dependsOn`で依存先のURLを自動注入
 - `docs/` — 文書。開発の指針、種類ごとのフォルダ、読む順番は [docs/README.md](docs/README.md)
 - `.github/workflows/` — `service-release.yml`(再利用可能ワークフロー本体)+ サービスごとの薄い呼び出し元(`ci-sample-service.yml`, `ci-ledger-service.yml`, `ci-user-service.yml`, `ci-admin-bff.yml`)
@@ -75,3 +75,23 @@ Dockerビルドはリポジトリルートをコンテキストにする(`pkg/`�
 ```sh
 docker build -f services/sample-service/Dockerfile -t sample-service .
 ```
+
+### admin-bff を起動する
+
+`admin-bff` は Cognito の JWT 検証を使うため、`COGNITO_REGION` と `COGNITO_USER_POOL_ID` に実在するユーザープールを指定しないと、認証付きの呼び出しは常に失敗します(JWKS が取得できない)。
+ただし起動自体は失敗せず、JWKS の取得に失敗したというログを出したまま `/health/live` で応答します。ルーティングだけを確かめたいときは、値がダミーのままでも起動できます。
+
+```sh
+cd services/admin-bff
+COGNITO_REGION=ap-northeast-1 COGNITO_USER_POOL_ID=ap-northeast-1_example USER_SERVICE_URL=http://localhost:9999 go run ./cmd/admin-bff
+```
+
+別のターミナルから、Connect-RPC は素のHTTP+JSONで呼べるので `grpcurl` は不要です。
+
+```sh
+curl http://localhost:8080/health/live
+curl -X POST http://localhost:8080/admin.v1.AdminService/GetMe -H "Content-Type: application/json" -d '{}'
+```
+
+有効な Cognito トークンがないため、`GetMe` は `401`(`missing bearer token` または `invalid token`)を返します。
+実際にユーザー情報を取得するには、実在する Cognito ユーザープールが発行した JWT を `Authorization: Bearer <token>` に付けて呼びます。

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -o /dev/null -w \"vue page status: %{http_code}\\\\n\" http://localhost:5500/vue-demo.html)",
+      "Bash(chmod +x /Users/kazumahosobe/workspace/turbo-octo-funicular/examples/admin-bff-connect-rpc-demo/run.sh)"
+    ]
+  }
+}

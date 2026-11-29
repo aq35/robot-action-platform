@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package admin.v1;
+
+option go_package = "github.com/kazumahosobe/turbo-octo-funicular/pkg/adminpb";
+
+// AdminService aggregates data from internal services for the admin UI (see
+// docs/adr/0029). Every RPC forwards the caller's own Cognito bearer token
+// to the service it calls — there is no separate service-to-service
+// credential (yet).
+service AdminService {
+  // Returns the caller's own identity and, if one exists, their
+  // user-service profile.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  string sub = 1;
+  string email = 2;
+  UserProfile user_profile = 3; // unset if the caller has no user-service profile yet
+}
+
+// UserProfile mirrors user-service's public profile shape (docs/adr/0019).
+message UserProfile {
+  string id = 1;
+  string display_name = 2;
+  string status = 3;
+}

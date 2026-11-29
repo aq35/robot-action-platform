@@ -86,5 +86,6 @@ CSV などの出力はアクセスを制限した保管先に置き、ダウン�
 画面の技術と管理専用 RPC の追加は、最初の調査手順に必要な範囲で決める。
 
 - [Admin BFF の契約方針](../adr/0029-admin-bff-connect-rpc.md)
+- [ブラウザクライアント例](../../examples/admin-bff-connect-rpc-demo/README.md)(参考実装のみ。フロントエンド自体は未着手)
 - [台帳の内部境界](../adr/0006-ledger-core-internal-only-boundary.md)
 - [操作単位の認可](../adr/0011-authorization-permission-based.md)
