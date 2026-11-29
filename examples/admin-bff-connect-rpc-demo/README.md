@@ -7,11 +7,13 @@
 ## 使い方
 
 ```sh
-./run.sh
+./run.sh   # 起動(バックグラウンドで動き、すぐ戻る)
+./stop.sh  # 停止
 ```
 
 - `http://localhost:8080` で実物の `admin-bff`(`ADMIN_UI_ORIGIN=http://localhost:5500` 付き)が起動する
 - `http://localhost:5500` で `vue-demo.html` を配信する
+- ログは `admin-bff.log` / `static.log`、PID は `.run.pids` に書く(いずれも `.gitignore` 済み)
 
 ブラウザで `http://localhost:5500/vue-demo.html` を開き、「GetMe を呼ぶ」を押します。
 
@@ -19,5 +21,3 @@
 - 実在する Cognito ユーザープールが発行した JWT を貼ると、成功時のレスポンスを確認できる
 
 起動方法とローカルでの制約は [README のadmin-bffを起動する](../../README.md#admin-bff-を起動する) を参照してください。
-
-`Ctrl-C` で両方のプロセスを止めます。
