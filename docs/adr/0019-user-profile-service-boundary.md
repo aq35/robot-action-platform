@@ -8,7 +8,7 @@
 
 `user-service` がプロフィール API と専用の Aurora PostgreSQL クラスターを持つ。
 台帳はプロフィールを保持せず、口座の所有者を不透明な ID で参照する。データベースをまたぐ外部キーは設けない。
-`admin-bff` は内部 ALB 経由で `user-service` に問い合わせ、既存の GraphQL 契約と Cognito トークン転送を維持する。
+`admin-bff` は内部 ALB 経由で `user-service` に問い合わせ、Cognito トークン転送を維持する。admin-bff 自身の契約技術は [ADR 0029](0029-admin-bff-connect-rpc.md) を参照する。
 台帳の HTTP はヘルスチェックだけを提供する。コア操作の内部境界は [ADR 0006](0006-ledger-core-internal-only-boundary.md) に従う。
 
 ## 理由と代替案

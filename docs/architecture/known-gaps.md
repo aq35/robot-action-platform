@@ -20,7 +20,6 @@ covers:
 | [WAF とアクセスログがない](#境界と認証) | 一般ユーザーへの公開 | WAF の要否とログの保存期間を決め、cdk-nag の CFR2・CFR3 を基準から消す |
 | [Admin の操作別認可が未実装](#境界と認証) | Admin から本番の取引・個人データを参照する機能の公開 | [Admin 初期版の完了条件](../design/admin-console.md#提供する機能) を確認する |
 | [台帳 gRPC の呼び出し元制限が未実装](#境界と認証) | 業務サービスからの本番記帳の開始 | [世界展開の台帳接続の完了条件](../design/global-expansion.md#2-台帳の内部-grpc) を確認する |
-| [GraphQL Playground が有効](#境界と認証) | 一般ユーザー向けサインアップの開放 | [ギャップのテスト](fitness-functions.md#既知のギャップ) が「解消した」と失敗することを確認し、テストを反転して残す |
 | [移行とデプロイの成果物が揃っていない](../adr/0027-compatible-database-releases.md) | 本番データを対象にするスキーマ変更 | 同一ダイジェストと新旧互換性を確認する |
 | [退会後の保持・削除と復元が未検証](../adr/0028-profile-erasure-and-retention.md) | 実データを扱う限定公開 | 削除・保持と復元後の再適用を確かめる |
 | [本番記帳の復旧が未検証](../adr/0026-ledger-recovery-readiness.md) | 実資金を扱う限定公開 | [段階別 Go / No-Go](../prd/global-service-platform.md#公開の-go--no-go) に証拠を残す |
@@ -56,7 +55,6 @@ covers:
 - **プロフィールの代理認証と台帳のサービス認証**。`admin-bff → user-service` は Cognito トークンを転送する。[ADR 0019](../adr/0019-user-profile-service-boundary.md)
   台帳の gRPC にはサービス認証が未実装。[ADR 0022](../adr/0022-ledger-caller-identity.md)
 - **認可を使っているのは `/users/{id}` だけ**: ほかのエンドポイントは「有効な JWT か」しか見ていない。`/users/{id}` は本人か `users:read_any` を持つ人だけが読める（[ADR 0015](../adr/0015-profile-read-authorization.md)）。
-- **GraphQL Playground が `admin-bff` の `/` で有効**: 本番運用前に無効化を検討する（[ADR 0007](../adr/0007-admin-bff-graphql.md)）。
 
 ## データと台帳
 

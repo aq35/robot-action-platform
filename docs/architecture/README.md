@@ -20,6 +20,7 @@ covers:
 | 無停止・冪等性の対応状況 | [信頼性チェックリスト](reliability-checklist.md) |
 | 文書の主張を確かめるテスト | [文書を確かめるテスト](fitness-functions.md) |
 | 台帳の gRPC の RPC とメッセージ | [台帳の gRPC API](ledger-api.md)（proto から生成） |
+| admin-bff の RPC とメッセージ | [admin の gRPC API](admin-api.md)（proto から生成） |
 
 ## システム構成図
 
@@ -56,7 +57,7 @@ flowchart TB
         subgraph ECS[ECS Fargate]
             S1["sample-service<br/>/health /me"]
             S2["ledger-service<br/>/health<br/>:9090 gRPC（呼び出し経路未構成）"]
-            S3["admin-bff<br/>GraphQL /query (ADR0007)"]
+            S3["admin-bff<br/>Connect-RPC /admin.v1.AdminService (ADR0029)"]
             S4["user-service<br/>/users/* (ADR0019)"]
         end
         DB[(Aurora PostgreSQL<br/>Serverless v2)]
@@ -82,7 +83,7 @@ services/
   sample-service/        最初のサンプルAPI
   ledger-service/        台帳コア + Aurora PostgreSQL
   user-service/          プロフィール API + 専用 Aurora PostgreSQL
-  admin-bff/              管理画面用GraphQL BFF
+  admin-bff/              管理画面用BFF(Connect-RPC)
 infra/                   AWS CDK(TypeScript)。lib/app.ts の SERVICES でサービスを追加
 docs/                    文書。全体の地図は docs/README.md
 .github/workflows/       service-release.yml(本体) + サービスごとの薄い呼び出し元
@@ -94,6 +95,6 @@ docs/                    文書。全体の地図は docs/README.md
 | `sample-service` | 学習用サンプルAPI(`/health`, `/me`) | CloudFront の HTTPS（Cognito 認証） | なし |
 | `ledger-service` | 台帳コア([複式簿記の基本](../guides/ledger-double-entry-basics.md)) | HTTP はヘルスチェックのみ。gRPC は内部専用（未配線） | 専用 Aurora PostgreSQL |
 | `user-service` | プロフィール管理と参照時の認可 | CloudFront の HTTPS（Cognito 認証） | 専用 Aurora PostgreSQL |
-| `admin-bff` | 管理画面用GraphQL BFF。Cognitoトークンを素通しして、内部 ALB 経由で `user-service` のプロフィールを集約 | CloudFront の HTTPS（Cognito 認証） | なし |
+| `admin-bff` | 管理画面用BFF(Connect-RPC)。Cognitoトークンを素通しして、内部 ALB 経由で `user-service` のプロフィールを集約 | CloudFront の HTTPS（Cognito 認証） | なし |
 | 業務サービス【案】 | 注文と決済連携を同一サービス内のモジュールに置き、確定した取引を台帳へ渡す。[世界展開の設計](../design/global-expansion.md#初期検証で増やさないもの) | 未構成 | 未決 |
 | 利用権管理【案】 | 初期検証の対象外。独立サービス化は必要な業務が増えたときに判断する | 未構成 | 未決 |

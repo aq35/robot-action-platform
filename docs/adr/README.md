@@ -33,7 +33,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0004](0004-ledger-service-database.md) | ledger-serviceとDB | ユーザー管理から着手。Aurora PostgreSQL専用クラスター。マイグレーションは同一イメージの`migrate`サブコマンド+`ecs run-task`。AppConfigは土台のみ | 一部置き換え | [0019](0019-user-profile-service-boundary.md)（プロフィール分離）、[0027](0027-compatible-database-releases.md)（移行） |
 | [0005](0005-db-client-and-connection-pooling.md) | DBクライアントとプール設定 | GORMではなくpgx/pgxpoolを直接使用。RDS Proxyは今の接続パターン(ECS常駐+クライアント側プール)では不要。pgxpoolの接続数・寿命を明示的に固定 | 承認 | — |
 | [0006](0006-ledger-core-internal-only-boundary.md) | 台帳のコア操作は内部専用 | 公開プロフィール API と内部台帳 API を区別。gRPC と記帳処理は実装済み。内部の呼び出し経路は未構成 | 一部置き換え | [0022](0022-ledger-caller-identity.md)（サービス認証と操作別認可） |
-| [0007](0007-admin-bff-graphql.md) | admin-bffはGraphQL | gqlgenを採用。Cognitoトークンをそのまま転送して`ledger-service`を呼ぶ(新しいサービス間認証は作らない) | 一部置き換え | [0014](0014-cloudfront-https-and-internal-alb.md)（内部経路）、[0019](0019-user-profile-service-boundary.md)（プロフィールの参照先）、[0022](0022-ledger-caller-identity.md)（台帳 gRPC の認証のみ） |
+| [0007](0007-admin-bff-graphql.md) | admin-bffはGraphQL | gqlgenを採用。Cognitoトークンをそのまま転送して`ledger-service`を呼ぶ(新しいサービス間認証は作らない) | 置き換え済み | [0014](0014-cloudfront-https-and-internal-alb.md)（内部経路）、[0019](0019-user-profile-service-boundary.md)（プロフィールの参照先）、[0022](0022-ledger-caller-identity.md)（台帳 gRPC の認証のみ）、[0029](0029-admin-bff-connect-rpc.md)（GraphQL採用の判断そのもの） |
 | [0008](0008-global-expansion-readiness.md) | 複数国展開への備え(通貨・時刻・データレジデンシー) | 金額はint64最小単位+通貨コード(対応済み)、UTC/TIMESTAMPTZ(対応済み)。口座のユーザー×通貨単位化、business_date、台帳からのPII分離、CDKのリージョン複製は将来対応 | 一部置き換え | [0019](0019-user-profile-service-boundary.md)（プロフィールの分離） |
 | [0009](0009-scheduling-and-i18n-readiness.md) | スケジュール・多言語通知への備え | IANAタイムゾーン+UTC保存+EventBridge Scheduler、冪等性キー。翻訳責務は通知ワーカーに集約。いずれも未着手 | 承認 | — |
 | [0010](0010-global-expansion-pitfalls.md) | KYC/AML・GDPR・同意履歴・CDN | KYCはアダプター構造、GDPR削除権は暗号シュレッディングで台帳の不変性と両立、フィーチャーフラグに`country_code`、同意履歴テーブル、氏名住所の国際化、CDN配信。いずれも未着手 | 一部置き換え | [0028](0028-profile-erasure-and-retention.md)（退会・削除・保持） |
@@ -55,6 +55,6 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0026](0026-ledger-recovery-readiness.md) | 本番記帳前の復旧検証 | 復旧目標を定め、復元・照合・再処理を試す | 承認 | — |
 | [0027](0027-compatible-database-releases.md) | DB 移行とデプロイ | 同じ成果物で移行し、旧新の互換性を維持する | 承認 | — |
 | [0028](0028-profile-erasure-and-retention.md) | 退会・削除と保持 | 保持対象を分け、復元時に削除を再適用する | 承認 | — |
-| [0029](0029-admin-bff-connect-rpc.md) | admin-bffの契約をConnect-RPCに統一 | GraphQL(gqlgen)をやめ、`.proto`1本にする | 提案 | — |
+| [0029](0029-admin-bff-connect-rpc.md) | admin-bffの契約をConnect-RPCに統一 | GraphQL(gqlgen)をやめ、`.proto`1本にする | 承認 | — |
 
 ADR を追加したら、この表に1行足す。

@@ -32,6 +32,7 @@ covers:
 | ログを無期限に残さない | [architecture.test.ts](../../infra/test/architecture.test.ts) | すべてのロググループに保持期間があり、CodeBuild が既定のロググループを使わないこと |
 | [ADR 0027](../adr/0027-compatible-database-releases.md) 移行とデプロイで同じイメージを使う | [architecture.test.ts](../../infra/test/architecture.test.ts) | 両ステージが同じビルド成果物を受け取り、移行タスク定義をダイジェストで固定する設定であること |
 | gRPC が止まったタスクに流さない | [readiness_test.go](../../pkg/httpserver/readiness_test.go) | readiness のチェックが1つでも失敗したら 503 を返すこと。ledger-service は gRPC の稼働をこのチェックに入れている |
+| [ADR 0029](../adr/0029-admin-bff-connect-rpc.md) admin-bffはConnect-RPCに統一 | [routes_test.go](../../services/admin-bff/cmd/admin-bff/routes_test.go) | `/` に何も配信しないこと。認証済みの admin.v1.AdminService ハンドラが決めたパスに配線されていること |
 | AWS のセキュリティ規則 | [nag.test.ts](../../infra/test/nag.test.ts) | cdk-nag の違反が [基準](../../infra/test/nag-baseline.json) から増えないこと。減ったら基準も減らす |
 
 ## 要件の受け入れ条件
@@ -50,10 +51,11 @@ covers:
 
 | ギャップ | テスト |
 | --- | --- |
-| GraphQL Playground が有効 | [known_gaps_test.go](../../services/admin-bff/cmd/admin-bff/known_gaps_test.go) `TestKnownGap_PlaygroundIsServedAtRoot` |
+| （現在、既知のギャップに対応するテストはない） | — |
 
 ## コードから生成する文書
 
 | 文書 | 元 | 最新かの確認 |
 | --- | --- | --- |
 | [台帳の gRPC API](ledger-api.md) | [ledger.proto](../../proto/ledger/v1/ledger.proto) | CI で `gen_proto_docs.py --check` |
+| [admin の gRPC API](admin-api.md) | [admin.proto](../../proto/admin/v1/admin.proto) | CI で `gen_proto_docs.py --check` |

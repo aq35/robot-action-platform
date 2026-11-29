@@ -29,7 +29,7 @@
 ```
 
 管理画面と Admin BFF は、利用者向け画面と入口・デプロイ・アクセス権を分ける。
-初期案では既存の Go / gqlgen の Admin BFF を使い、同じ検証環境の業務サービスに読み取り権限で接続する。
+初期案では既存の Go / Connect-RPC の Admin BFF を使い、同じ検証環境の業務サービスに読み取り権限で接続する。
 管理専用の AWS アカウントやネットワークが必要かは、本番のアクセス経路とデータ分類に合わせて決める。
 
 - 管理者のログインに多要素認証（MFA）を要求する。アクセス経路の制限は認証と組み合わせる。
@@ -81,10 +81,10 @@ CSV などの出力はアクセスを制限した保管先に置き、ダウン�
 
 ## 実装の起点
 
-既存の Admin BFF が使う GraphQL とプロフィール取得を起点にする。
+既存の Admin BFF が使う Connect-RPC とプロフィール取得を起点にする。
 台帳の内部参照をつなぐ前に、MFA、操作別の認可、サービス間認証と接続制限を設計し、検証環境で確認する。
 画面の技術と管理専用 RPC の追加は、最初の調査手順に必要な範囲で決める。
 
-- [Admin BFF の GraphQL 方針](../adr/0007-admin-bff-graphql.md)
+- [Admin BFF の契約方針](../adr/0029-admin-bff-connect-rpc.md)
 - [台帳の内部境界](../adr/0006-ledger-core-internal-only-boundary.md)
 - [操作単位の認可](../adr/0011-authorization-permission-based.md)

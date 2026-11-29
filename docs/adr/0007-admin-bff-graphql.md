@@ -2,9 +2,10 @@
 
 ## ステータス
 
-一部置き換え
+置き換え済み
 
 プロフィールの代理認証は [ADR 0019](0019-user-profile-service-boundary.md) に従う。台帳 gRPC へのサービス認証は [ADR 0022](0022-ledger-caller-identity.md) を適用する。
+GraphQL(gqlgen)採用の判断自体は [ADR 0029](0029-admin-bff-connect-rpc.md) が置き換えた。
 
 ## コンテキスト
 

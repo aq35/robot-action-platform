@@ -18,10 +18,8 @@
 
 | 項目 | 今の割り切り | 見直すきっかけ | 根拠 |
 | --- | --- | --- | --- |
-| proto の破壊的変更の検出（buf breaking） | gRPC の呼び出し元がまだなく、互換性を壊しても影響を受ける側がない | 最初の gRPC クライアントを作るとき | [台帳の gRPC API](ledger-api.md) |
+| proto の破壊的変更の検出（buf breaking） | gRPC の呼び出し元がまだなく、互換性を壊しても影響を受ける側がない | 最初の gRPC クライアントを作るとき | [台帳の gRPC API](ledger-api.md)、[admin の gRPC API](admin-api.md) |
 | gRPC の期限の受け渡し、エラーの変換、keepalive、メタデータの大きさ | 同上。設定値は、実際の接続経路と待ち時間を測ってから決める | 同上 | [gRPC の切り分け](../guides/grpc-troubleshooting.md) |
-| GraphQL の DataLoader とクエリの複雑度の上限 | 今のスキーマには一覧がなく、上限に届くクエリを作れない | 一覧を返すクエリを足すとき | [ADR 0007](../adr/0007-admin-bff-graphql.md) |
-| GraphQL から Connect-RPC / gRPC-Gateway への切替 | `admin-bff` のクエリはまだ1つだけで、GraphQL(gqlgen)のまま進める | 利用するクライアントがWeb1つだけで確定し、複数クライアント向けの柔軟なフィールド取得が不要と分かったとき | [ADR 0007](../adr/0007-admin-bff-graphql.md) |
 
 ## 台帳とデータ
 
