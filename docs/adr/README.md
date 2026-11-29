@@ -55,5 +55,6 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0026](0026-ledger-recovery-readiness.md) | 本番記帳前の復旧検証 | 復旧目標を定め、復元・照合・再処理を試す | 承認 | — |
 | [0027](0027-compatible-database-releases.md) | DB 移行とデプロイ | 同じ成果物で移行し、旧新の互換性を維持する | 承認 | — |
 | [0028](0028-profile-erasure-and-retention.md) | 退会・削除と保持 | 保持対象を分け、復元時に削除を再適用する | 承認 | — |
+| [0029](0029-admin-bff-connect-rpc.md) | admin-bffの契約をConnect-RPCに統一 | GraphQL(gqlgen)をやめ、`.proto`1本にする | 提案 | — |
 
 ADR を追加したら、この表に1行足す。
