@@ -10,7 +10,7 @@ if [ ! -f "$PID_FILE" ]; then
   exit 0
 fi
 
-read -r ADMIN_BFF_PID STATIC_PID <"$PID_FILE"
-kill "$ADMIN_BFF_PID" "$STATIC_PID" 2>/dev/null || true
-rm -f "$PID_FILE" "$HERE/.admin-bff-bin"
+read -r MOCK_PID ADMIN_BFF_PID STATIC_PID <"$PID_FILE"
+kill "$MOCK_PID" "$ADMIN_BFF_PID" "$STATIC_PID" 2>/dev/null || true
+rm -f "$PID_FILE" "$HERE/.admin-bff-bin" "$HERE/.mock-oidc-bin"
 echo "stopped."
