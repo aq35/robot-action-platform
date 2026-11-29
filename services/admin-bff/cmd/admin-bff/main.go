@@ -72,11 +72,6 @@ func routes(readiness *httpserver.Readiness, adminPath string, admin http.Handle
 }
 
 func main() {
-	region := os.Getenv("COGNITO_REGION")
-	userPoolID := os.Getenv("COGNITO_USER_POOL_ID")
-	if region == "" || userPoolID == "" {
-		log.Fatal("COGNITO_REGION and COGNITO_USER_POOL_ID must be set")
-	}
 	userServiceURL := os.Getenv("USER_SERVICE_URL")
 	if userServiceURL == "" {
 		log.Fatal("USER_SERVICE_URL must be set")
@@ -85,7 +80,23 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	verifier, err := authmw.NewJWTVerifier(ctx, region, userPoolID)
+	// MOCK_OIDC_ISSUER is for local testing only (see
+	// examples/admin-bff-connect-rpc-demo): it points verification at a
+	// self-hosted mock identity provider instead of Cognito. Unset by
+	// default, so production behavior (real Cognito User Pool required) is
+	// unchanged.
+	var verifier *authmw.Verifier
+	var err error
+	if mockIssuer := os.Getenv("MOCK_OIDC_ISSUER"); mockIssuer != "" {
+		verifier, err = authmw.NewJWTVerifierFromIssuer(ctx, mockIssuer)
+	} else {
+		region := os.Getenv("COGNITO_REGION")
+		userPoolID := os.Getenv("COGNITO_USER_POOL_ID")
+		if region == "" || userPoolID == "" {
+			log.Fatal("COGNITO_REGION and COGNITO_USER_POOL_ID must be set")
+		}
+		verifier, err = authmw.NewJWTVerifier(ctx, region, userPoolID)
+	}
 	if err != nil {
 		log.Fatalf("failed to initialize JWT verifier: %v", err)
 	}

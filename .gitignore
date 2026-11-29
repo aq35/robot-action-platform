@@ -9,5 +9,10 @@ services/**/*.test
 # Personal working notes, not project documentation
 命令書/
 
+# examples/admin-bff-connect-rpc-demo/run.sh runtime files
+examples/*/.run.pids
+examples/*/.admin-bff-bin
+examples/*/*.log
+
 # Python
 __pycache__/

@@ -23,6 +23,17 @@ type Verifier struct {
 // NewJWTVerifier fetches the User Pool's JWKS and keeps it refreshed in the background.
 func NewJWTVerifier(ctx context.Context, region, userPoolID string) (*Verifier, error) {
 	issuer := fmt.Sprintf("https://cognito-idp.%s.amazonaws.com/%s", region, userPoolID)
+	return NewJWTVerifierFromIssuer(ctx, issuer)
+}
+
+// NewJWTVerifierFromIssuer builds a Verifier for any OIDC-compatible issuer,
+// fetching its JWKS at <issuer>/.well-known/jwks.json. NewJWTVerifier wraps
+// this with Cognito's issuer URL; local tooling can call this directly to
+// verify against a self-hosted mock identity provider instead of Cognito
+// (see examples/admin-bff-connect-rpc-demo). It performs the same real
+// signature and issuer checks as the Cognito path — it does not weaken
+// verification, only changes which issuer is trusted.
+func NewJWTVerifierFromIssuer(ctx context.Context, issuer string) (*Verifier, error) {
 	jwksURL := issuer + "/.well-known/jwks.json"
 
 	kf, err := keyfunc.NewDefaultCtx(ctx, []string{jwksURL})

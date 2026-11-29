@@ -2,7 +2,14 @@
   "permissions": {
     "allow": [
       "Bash(curl -s -o /dev/null -w \"vue page status: %{http_code}\\\\n\" http://localhost:5500/vue-demo.html)",
-      "Bash(chmod +x /Users/kazumahosobe/workspace/turbo-octo-funicular/examples/admin-bff-connect-rpc-demo/run.sh)"
+      "Bash(chmod +x /Users/kazumahosobe/workspace/turbo-octo-funicular/examples/admin-bff-connect-rpc-demo/run.sh)",
+      "Bash(chmod +x /Users/kazumahosobe/workspace/turbo-octo-funicular/examples/admin-bff-connect-rpc-demo/stop.sh)",
+      "Bash(./stop.sh)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5500/vue-demo.html)",
+      "Bash(ps -p 33522 -o pid,ppid,lstart,command)",
+      "Bash(GOWORK=off gofmt -l .)",
+      "Bash(GOWORK=off go vet ./...)",
+      "Bash(GOWORK=off go build -o /tmp/mock-oidc-test .)"
     ]
   }
 }
