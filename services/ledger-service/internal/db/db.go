@@ -2,7 +2,9 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math/rand/v2"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,6 +29,20 @@ const (
 	// a runaway query or a blocked lock fails fast instead of piling up.
 	statementTimeout = "5000" // ms
 	lockTimeout      = "2000" // ms
+
+	// Bounds a single TCP connection attempt, separate from the ping-retry
+	// budget below and from the caller's own ctx deadline.
+	connectTimeout = 5 * time.Second
+
+	// Retry budget for the startup ping only: Aurora Serverless v2 can be
+	// paused and take time to resume, and a failover briefly leaves no
+	// writer to reach. How long a real pause/failover takes is unmeasured
+	// (docs/architecture/known-gaps.md, ADR 0012) — this bounds the retry
+	// loop itself, not that real-world duration. Still capped by ctx's own
+	// deadline, whichever is shorter.
+	pingRetryBaseDelay = 200 * time.Millisecond
+	pingRetryMaxDelay  = 2 * time.Second
+	pingMaxAttempts    = 5
 )
 
 func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
@@ -40,6 +56,7 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	cfg.MaxConnLifetime = maxConnLifetime
 	cfg.MaxConnIdleTime = maxConnIdleTime
 	cfg.HealthCheckPeriod = healthCheckPeriod
+	cfg.ConnConfig.ConnectTimeout = connectTimeout
 	cfg.ConnConfig.RuntimeParams["statement_timeout"] = statementTimeout
 	cfg.ConnConfig.RuntimeParams["lock_timeout"] = lockTimeout
 
@@ -47,9 +64,33 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connect to database: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
+	if err := pingWithRetry(ctx, pool); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
 	return pool, nil
+}
+
+// pingWithRetry retries a failed ping with exponential backoff and full
+// jitter, so that concurrently starting tasks don't all retry in lockstep
+// against a database that is still resuming.
+func pingWithRetry(ctx context.Context, pool *pgxpool.Pool) error {
+	delay := pingRetryBaseDelay
+	var lastErr error
+	for attempt := 1; attempt <= pingMaxAttempts; attempt++ {
+		lastErr = pool.Ping(ctx)
+		if lastErr == nil {
+			return nil
+		}
+		if attempt == pingMaxAttempts {
+			break
+		}
+		select {
+		case <-time.After(time.Duration(rand.Int64N(int64(delay)))):
+		case <-ctx.Done():
+			return errors.Join(lastErr, ctx.Err())
+		}
+		delay = min(delay*2, pingRetryMaxDelay)
+	}
+	return lastErr
 }
