@@ -53,4 +53,6 @@ git switch main
 git pull --ff-only origin main
 ```
 
+使い終えた作業ブランチの削除手順は [作業ブランチを削除する](git-delete-branch.md) を参照してください。
+
 [Git コマンド逆引き集に戻る](git-commands.md)
