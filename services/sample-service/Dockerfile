@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build context must be the repo root (needed to reach ../../pkg): see
 # `docker build -f services/sample-service/Dockerfile .`
-FROM golang:1.26.11-alpine AS build
+FROM golang:1.27.4-alpine AS build
 WORKDIR /src
 COPY pkg/ pkg/
 COPY services/sample-service/ services/sample-service/
