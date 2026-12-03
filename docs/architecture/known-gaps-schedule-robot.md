@@ -7,7 +7,7 @@
 - **ロボット映像の配信方式が未確定**: WebRTCを第一候補とするが、具体的なシグナリング方式(Kinesis Video Streams等)は未比較([ADR 0041](../adr/0041-robot-live-video-viewing.md))。
 - **将来の拡張候補・異常時のみの短時間映像録画**: 初期リリースはライブ視聴のみで、録画・アーカイブ保存は対象外。必要になった時点で別ADRとして検討する([ADR 0041](../adr/0041-robot-live-video-viewing.md))。
 - **将来の拡張候補・ロボット予約のキャパシティ超過時の空き枠サジェスト**: 初期リリースは「予約不可」の通知のみ。直近の空き時間帯を自動提案する機能は対象外([ADR 0038](../adr/0038-robot-pooling-and-failover.md))。
-- **将来の拡張候補・外部会議システム(Zoom・Google Meet等)とのAPI連携**: 初期リリースはユーザーが発行済みのURL文字列を保持・共有するのみ([docs/prd/schedule-robot-fleet.md](../prd/schedule-robot-fleet.md#初期スコープ外))。
+- **将来の拡張候補・外部会議システム(Zoom・Google Meet等)とのAPI連携**: MTG機能自体が個人向け本線変更に伴い対象外になった([docs/prd/schedule-robot-fleet.md](../prd/schedule-robot-fleet.md#初期スコープの絞り込み))。
 - **タッチパネルUIの操作者識別方式が未確定**: PIN・QRコードなど具体的な方式は未比較([ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md))。
 - **一時的な通信瞬断と確定的な故障・切断(LWT)を区別する閾値が未確定**: 両者の判定基準の境目は未決([ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md))。
 - **Jobの事前配布タイミング・ACKタイムアウト秒数が未確定**: 開始何分前に事前配布するか、ACK待ちの具体的な秒数は未決([ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md))。
