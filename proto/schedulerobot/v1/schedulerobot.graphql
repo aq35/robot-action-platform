@@ -1,0 +1,154 @@
+"""
+Draft client-facing (smartphone app / admin screen) GraphQL contract for
+the schedule/robot-fleet domain. See docs/adr/0047 ("スマホ・管理画面:
+GraphQL API経由"). This is a draft only: docs/adr/0032 (admin-bff を
+GraphQL に戻す) and docs/adr/0033 (@auth directive) are themselves still
+"提案", and which service/BFF serves this schema is undecided (see
+docs/architecture/known-gaps-schedule-robot.md). Co-located here with
+proto/schedulerobot/v1/schedulerobot.proto rather than placed in a
+specific service directory for that reason.
+
+The robot touchpanel channel never calls this schema — it reaches the
+backend over MQTT via IoT Core Rules (docs/adr/0047). AckJob and
+ReconcileSteps in schedulerobot.proto are robot-side only and are
+intentionally absent here.
+
+Field/type names here are GraphQL-conventional camelCase; they are the
+same concepts as the snake_case fields in schedulerobot.proto, not a
+second, independently-evolving contract — if the two drift, that's a
+bug. The resolver layer (whichever service ends up hosting it) is
+expected to call schedulerobot.proto's RPCs, not reimplement the logic.
+"""
+
+scalar DateTime # RFC3339 UTC string (docs/adr/0009); never a bare date or offset
+
+enum ScheduleType {
+  MEETING
+  ROBOT_CONTROL
+}
+
+enum ScheduleStatus {
+  SCHEDULED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum JobStatus {
+  PREFETCHED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+enum StepType {
+  NAVIGATE
+  INTERACT_FACILITY
+  WAIT_CONFIRMATION
+}
+
+enum TriggerType {
+  HUMAN_DETECTED
+  PATH_BLOCKED
+}
+
+enum ReactionType {
+  WAVE
+  SPEAK_PROMPT
+}
+
+type Schedule {
+  id: ID!
+  # tenantId is never exposed as a client-settable field — the server
+  # derives it from the caller's verified auth context (docs/adr/0037).
+  scheduleType: ScheduleType!
+  status: ScheduleStatus!
+  startAt: DateTime!
+  endAt: DateTime!
+  ownerUserSub: String!
+  assignedRobotId: ID # unset for MEETING schedules
+  # Language-independent (docs/prd GL-03); clients resolve display text
+  # from their own local dictionary, never from this field's spelling.
+  statusReasonCode: String
+  # Unset for MEETING schedules (docs/adr/0047: Job is ROBOT_CONTROL-only).
+  job: Job
+}
+
+type Job {
+  id: ID!
+  scheduleId: ID!
+  jobVersion: Int!
+  status: JobStatus!
+  expiresAt: DateTime!
+  currentStepIndex: Int!
+  steps: [Step!]!
+  behaviorPolicies: [BehaviorPolicy!]!
+}
+
+type Step {
+  stepIndex: Int!
+  stepType: StepType!
+  destinationId: ID # NAVIGATE only
+  facilityId: ID # INTERACT_FACILITY only
+  facilityActionCode: String # INTERACT_FACILITY only; language-independent
+  confirmationPromptCode: String # WAIT_CONFIRMATION only; language-independent
+}
+
+type BehaviorPolicy {
+  triggerType: TriggerType!
+  reactionType: ReactionType!
+  reactionPromptCode: String # SPEAK_PROMPT only; language-independent
+  cooldownSeconds: Int!
+}
+
+type ScheduleConnection {
+  schedules: [Schedule!]!
+  nextPageToken: String
+}
+
+input CreateScheduleInput {
+  scheduleType: ScheduleType!
+  startAt: DateTime!
+  endAt: DateTime!
+  robotModelId: ID # ROBOT_CONTROL only
+  assignedRobotId: ID # ROBOT_CONTROL only, optional explicit individual
+}
+
+input AdvanceStepInput {
+  jobId: ID!
+  jobVersion: Int!
+  expectedCurrentStepIndex: Int! # CAS precondition
+  # No operator-identity field here: for this channel the resolver takes
+  # it from the caller's own verified auth context, never from a client
+  # argument (same principle as tenantId above).
+}
+
+type AdvanceStepPayload {
+  accepted: Boolean!
+  # Current state either way; if accepted is false, job.currentStepIndex
+  # is the actual value to retry against (docs/adr/0047, CAS).
+  job: Job!
+}
+
+type Query {
+  schedule(id: ID!): Schedule @auth(requires: "schedule:read")
+
+  # Omit ownerUserSub for the caller's own schedules; admins may pass it
+  # to look up another tenant member's, scoped to their own tenant
+  # (docs/adr/0037 — tenant scoping happens server-side regardless).
+  schedules(ownerUserSub: String, pageSize: Int, pageToken: String): ScheduleConnection!
+    @auth(requires: "schedule:read")
+}
+
+type Mutation {
+  createSchedule(input: CreateScheduleInput!): Schedule @auth(requires: "schedule:write")
+
+  cancelSchedule(id: ID!, emergencyStop: Boolean = false): Schedule
+    @auth(requires: "schedule:write")
+
+  # channel is implicitly APP for every GraphQL caller (docs/adr/0047);
+  # there is no channel argument to spoof.
+  advanceStep(input: AdvanceStepInput!): AdvanceStepPayload @auth(requires: "job:advance")
+}

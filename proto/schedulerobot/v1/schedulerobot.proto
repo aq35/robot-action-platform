@@ -1,0 +1,207 @@
+syntax = "proto3";
+
+package schedulerobot.v1;
+
+option go_package = "github.com/kazumahosobe/turbo-octo-funicular/pkg/schedulerobotpb";
+
+// ScheduleRobotService is the backend-of-record for the schedule/MTG and
+// robot-fleet domain (see docs/prd/schedule-robot-fleet.md). The admin-bff
+// and a future smartphone-facing BFF call this over GraphQL (docs/adr/0029,
+// docs/adr/0032); the robot touchpanel channel reaches the same RPCs via
+// IoT Core Rules (docs/adr/0047) rather than calling this service directly.
+// tenant_id is never taken from request fields — it comes only from the
+// caller's verified auth context (docs/adr/0037).
+service ScheduleRobotService {
+  // Reserves a time slot. schedule_type decides whether a Job is ever
+  // generated for it (see Schedule.schedule_type below).
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+
+  // Cancels a schedule before it starts, or requests an emergency stop of
+  // one already RUNNING. Authorization is checked per docs/adr/0042.
+  rpc CancelSchedule(CancelScheduleRequest) returns (CancelScheduleResponse);
+
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse);
+
+  // Robot-side: acknowledges receipt of a prefetched Job. Required before
+  // the Schedule can transition to RUNNING (docs/adr/0047, "事前配布と開始ゲート").
+  rpc AckJob(AckJobRequest) returns (AckJobResponse);
+
+  // Advances a Job step from either channel (smartphone app or robot
+  // touchpanel). The backend is the sole authority for the transition
+  // (docs/adr/0047, "判定はバックエンドで一元化する"); step_index is a
+  // Compare-And-Swap precondition, not an instruction to set a value.
+  rpc AdvanceStep(AdvanceStepRequest) returns (AdvanceStepResponse);
+
+  // Robot-side: reconciles step-advance operations recorded locally during
+  // a transient disconnect (docs/adr/0047, "一時的な通信断時のローカル優先と事後同期").
+  rpc ReconcileSteps(ReconcileStepsRequest) returns (ReconcileStepsResponse);
+}
+
+enum ScheduleType {
+  SCHEDULE_TYPE_UNSPECIFIED = 0;
+  MEETING = 1; // never generates a Job; steps/behavior_policies do not apply
+  ROBOT_CONTROL = 2;
+}
+
+enum ScheduleStatus {
+  SCHEDULE_STATUS_UNSPECIFIED = 0;
+  SCHEDULED = 1;
+  RUNNING = 2;
+  COMPLETED = 3;
+  FAILED = 4;
+  CANCELED = 5;
+}
+
+message Schedule {
+  string schedule_id = 1;
+  string tenant_id = 2; // set by the server from auth context on read; never accepted from the client on write
+  ScheduleType schedule_type = 3;
+  ScheduleStatus status = 4;
+  string start_at = 5; // RFC3339 UTC (docs/adr/0009)
+  string end_at = 6; // RFC3339 UTC
+  string owner_user_sub = 7; // opaque subject ID, not a foreign key (docs/adr/0025)
+  string assigned_robot_id = 8; // unset for MEETING schedules
+  string status_reason_code = 9; // language-independent (docs/prd GL-03); unset unless status is FAILED/CANCELED
+}
+
+message CreateScheduleRequest {
+  ScheduleType schedule_type = 1;
+  string start_at = 2;
+  string end_at = 3;
+  string robot_model_id = 4; // ROBOT_CONTROL only; server assigns an available individual (docs/adr/0038)
+  string assigned_robot_id = 5; // optional explicit individual, ROBOT_CONTROL only
+}
+
+message CreateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message CancelScheduleRequest {
+  string schedule_id = 1;
+  bool emergency_stop = 2; // true only while status is RUNNING
+}
+
+message CancelScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message ListSchedulesRequest {
+  string owner_user_sub = 1; // unset to list the caller's own tenant-wide view (admin only, docs/adr/0037)
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListSchedulesResponse {
+  repeated Schedule schedules = 1;
+  string next_page_token = 2;
+}
+
+enum JobStatus {
+  JOB_STATUS_UNSPECIFIED = 0;
+  PREFETCHED = 1; // delivered, JOB_ACCEPTED received, not yet RUNNING
+  RUNNING = 2;
+  COMPLETED = 3;
+  FAILED = 4; // includes "never acknowledged before expires_at" (docs/adr/0047)
+  CANCELED = 5;
+}
+
+// Job is generated only for ROBOT_CONTROL schedules (see ScheduleType.MEETING).
+// The cloud copy is always authoritative for existence/assignment/changes
+// (docs/adr/0047, "責務の整理"); the robot only ever executes the steps it
+// was handed.
+message Job {
+  string job_id = 1;
+  string schedule_id = 2;
+  int32 job_version = 3; // incremented on any post-prefetch edit (docs/adr/0047)
+  JobStatus status = 4;
+  string expires_at = 5; // RFC3339 UTC; reuses docs/adr/0039's plan-expiry mechanism
+  int32 current_step_index = 6; // CAS precondition value
+  repeated Step steps = 7;
+  repeated BehaviorPolicy behavior_policies = 8;
+}
+
+enum StepType {
+  STEP_TYPE_UNSPECIFIED = 0;
+  NAVIGATE = 1;
+  INTERACT_FACILITY = 2;
+  WAIT_CONFIRMATION = 3;
+}
+
+// Fields are intentionally high-level intent only (docs/adr/0050); the cloud
+// never sends motor-level commands or a facility's specific integration
+// mechanism (BLE/Wi-Fi/building API) — that is the robot/facility's concern.
+message Step {
+  int32 step_index = 1;
+  StepType step_type = 2;
+  string destination_id = 3; // NAVIGATE only; opaque location identifier, not coordinates
+  string facility_id = 4; // INTERACT_FACILITY only; opaque target-equipment identifier
+  string facility_action_code = 5; // INTERACT_FACILITY only; e.g. "OPEN", "CLOSE" — language-independent
+  string confirmation_prompt_code = 6; // WAIT_CONFIRMATION only; language-independent, resolved client-side (docs/adr/0009, docs/adr/0049)
+}
+
+enum TriggerType {
+  TRIGGER_TYPE_UNSPECIFIED = 0;
+  HUMAN_DETECTED = 1;
+  PATH_BLOCKED = 2;
+}
+
+enum ReactionType {
+  REACTION_TYPE_UNSPECIFIED = 0;
+  WAVE = 1;
+  SPEAK_PROMPT = 2;
+}
+
+// Evaluated entirely on-edge; the backend never participates in trigger
+// detection or reaction timing (docs/adr/0050).
+message BehaviorPolicy {
+  TriggerType trigger_type = 1;
+  ReactionType reaction_type = 2;
+  string reaction_prompt_code = 3; // SPEAK_PROMPT only; language-independent
+  int32 cooldown_seconds = 4; // suppresses repeat firing; robot-local state, not synced to the cloud
+}
+
+message AckJobRequest {
+  string job_id = 1;
+  int32 job_version = 2;
+}
+
+message AckJobResponse {
+  Job job = 1;
+}
+
+enum AdvanceChannel {
+  ADVANCE_CHANNEL_UNSPECIFIED = 0;
+  APP = 1; // Cognito-authenticated GraphQL caller
+  TOUCHPANEL = 2; // MQTT via IoT Core Rules
+}
+
+message AdvanceStepRequest {
+  string job_id = 1;
+  int32 job_version = 2;
+  int32 expected_current_step_index = 3; // CAS precondition
+  AdvanceChannel channel = 4;
+  string operator_user_sub = 5; // APP channel
+  string operator_touchpanel_token = 6; // TOUCHPANEL channel: PIN/QR-derived identifier (docs/adr/0047); physical contact alone is never accepted
+}
+
+message AdvanceStepResponse {
+  bool accepted = 1;
+  Job job = 2; // current state; if accepted is false, job.current_step_index reflects the actual value for the caller to retry against
+}
+
+message ReconcileStepsRequest {
+  string job_id = 1;
+  int32 job_version = 2;
+  repeated ReconciledAdvance local_advances = 3; // in the order they occurred locally while offline
+}
+
+message ReconciledAdvance {
+  int32 expected_current_step_index = 1;
+  string operator_touchpanel_token = 2;
+  string occurred_at = 3; // RFC3339 UTC, robot-local clock (NTP-synced, docs/adr/0039)
+}
+
+message ReconcileStepsResponse {
+  Job job = 1;
+  int32 accepted_count = 2; // local_advances applied before the first CAS mismatch, if any
+}

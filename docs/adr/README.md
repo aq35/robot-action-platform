@@ -27,7 +27,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 
 | # | タイトル | 要点 | 状態 | 置き換え先 |
 | --- | --- | --- | --- | --- |
-| [0001](0001-initial-architecture.md) | 初期アーキテクチャ方針 | モノレポ、GitHub Flow、最初のサービスは ECS Fargate で常時稼働 | 一部置き換え | [0002](0002-cicd-hybrid-pipeline.md)（CI/CD 分担のみ） |
+| [0001](0001-initial-architecture.md) | 初期アーキテクチャ方針 | モノレポ、GitHub Flow、最初のサービスは ECS Fargate で常時稼働 | 一部置き換え | [0002](0002-cicd-hybrid-pipeline.md)（CI/CD 分担のみ）、[0031](0031-edge-auth-and-internal-service-auth.md)（認証方針のみ） |
 | [0002](0002-cicd-hybrid-pipeline.md) | GitHub Actions(CI)とCodePipeline(CD)のハイブリッド | GitHub ActionsはECR pushまで、CodePipelineはデプロイのみ。OIDC認証。デプロイ戦略(rolling/blueGreen)と手動承認を切替可能に | 承認 | — |
 | [0003](0003-per-service-pipeline.md) | パイプラインはサービスごと | 1サービス=1 ECR=1パイプライン。トリガーはGitHub Actionsのpathフィルタ。OIDCロールはGitHub Environmentでサービスごとに分離 | 承認 | — |
 | [0004](0004-ledger-service-database.md) | ledger-serviceとDB | ユーザー管理から着手。Aurora PostgreSQL専用クラスター。マイグレーションは同一イメージの`migrate`サブコマンド+`ecs run-task`。AppConfigは土台のみ | 一部置き換え | [0019](0019-user-profile-service-boundary.md)（プロフィール分離）、[0027](0027-compatible-database-releases.md)（移行） |
@@ -40,7 +40,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0011](0011-authorization-permission-based.md) | 認可はpermissionベースで外部化 | コードにロール名を書かない。`pkg/authz`にCasbin(RBACエンジンをPBAC的に使う)を実装済み。user-service の `/users/{id}` で使用（0015） | 承認 | — |
 | [0012](0012-aurora-connection-lifetime.md) | Aurora の接続寿命と一時停止 | 接続更新と自動停止を分けて扱う。障害時の再接続と停止・復帰を検証する | 承認 | — |
 | [0013](0013-workload-placement.md) | 現行サービスの実行基盤 | ECS Fargate を維持し、新規処理はワークロードに合わせて選ぶ | 承認 | — |
-| [0014](0014-cloudfront-https-and-internal-alb.md) | CloudFront の HTTPS と内部 ALB | 外からは CloudFront の HTTPS だけで入る。ALB は内部専用、サービス間は内部 ALB を使う | 承認 | — |
+| [0014](0014-cloudfront-https-and-internal-alb.md) | CloudFront の HTTPS と内部 ALB | 外からは CloudFront の HTTPS だけで入る。ALB は内部専用、サービス間は内部 ALB を使う | 一部置き換え | [0031](0031-edge-auth-and-internal-service-auth.md)（`Authorization` ヘッダーの扱いのみ） |
 | [0015](0015-profile-read-authorization.md) | プロフィール参照の認可 | 他人のプロフィールは `users:read_any` が要る。読めないものは 404 | 承認 | — |
 | [0016](0016-request-id-and-structured-logs.md) | リクエスト ID と構造化ログ | `X-Request-Id` をサービス間で受け渡し、slog の JSON に必ず含める | 承認 | — |
 | [0017](0017-ledger-database-deletion-protection.md) | 台帳 DB の削除保護 | 既定で削除保護とスナップショット。使い捨ての環境だけ明示して外す | 承認 | — |
@@ -55,6 +55,32 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0026](0026-ledger-recovery-readiness.md) | 本番記帳前の復旧検証 | 復旧目標を定め、復元・照合・再処理を試す | 承認 | — |
 | [0027](0027-compatible-database-releases.md) | DB 移行とデプロイ | 同じ成果物で移行し、旧新の互換性を維持する | 承認 | — |
 | [0028](0028-profile-erasure-and-retention.md) | 退会・削除と保持 | 保持対象を分け、復元時に削除を再適用する | 承認 | — |
-| [0029](0029-admin-bff-connect-rpc.md) | admin-bffの契約をConnect-RPCに統一 | GraphQL(gqlgen)をやめ、`.proto`1本にする | 承認 | — |
+| [0029](0029-admin-bff-connect-rpc.md) | admin-bffの契約をConnect-RPCに統一 | GraphQL(gqlgen)をやめ、`.proto`1本にする | 置き換え済み | [0032](0032-admin-bff-graphql-for-production.md)（GraphQL再採用の判断そのもの） |
+| [0030](0030-shift-to-production-basis.md) | 開発方針の前提を実務基準に切り替える | 学習目的ではなく、プロダクション運用・チーム開発に耐える設計を基準にする | 提案 | — |
+| [0031](0031-edge-auth-and-internal-service-auth.md) | 外部認証をエッジに寄せる | CloudFront+Lambda@Edgeで外部認証を完結。サービス間はサービス自身の認証(IAM/mTLS、未決)で担保 | 提案 | — |
+| [0032](0032-admin-bff-graphql-for-production.md) | admin-bffの契約をGraphQLに戻す | 実務基準での前向きな判断として再採用。ADR 0029の再考条件はまだ事実としては満たされていない | 提案 | — |
+| [0033](0033-graphql-auth-directive-adapter.md) | GraphQLの`@auth`ディレクティブ | `pkg/authz`を呼ぶ薄いアダプターとして実装。ADR 0032の承認が前提 | 提案 | — |
+| [0034](0034-module-boundaries-and-dependency-direction.md) | モジュール境界と依存方向の一方向ルール | コンテキストが2つ以上に増えたときに適用。重厚なDIコンテナは使わない | 提案 | — |
+| [0035](0035-feature-flag-standard.md) | Feature Flagの標準形 | 環境変数ベースの単純な分岐。具体的な利用例はまだない | 提案 | — |
+| [0036](0036-event-driven-schedule-and-robot-control.md) | スケジュール・ロボット制御のイベント駆動化 | DBポーリングをやめ、EventBridge SchedulerとIoT Core Rulesでトリガーする | 提案 | — |
+| [0037](0037-multi-tenant-boundary.md) | マルチテナント境界の実装方式 | `tenant_id`列+アプリ層フィルタ。既存3サービスの遡及適用は対象外 | 提案 | — |
+| [0038](0038-robot-pooling-and-failover.md) | ロボットのモデル/個体プール化と故障時差し替え | モデル指定予約と個体割り当て、故障時の同一モデル差し替え検知 | 提案 | — |
+| [0039](0039-robot-two-layer-state-management.md) | ロボット状態の2層管理 | リアルタイム層(IoT Core Device Shadow、コスト未検証)と予約台帳ステータスの分離 | 提案 | — |
+| [0040](0040-schedule-data-lifecycle.md) | スケジュールデータのHot/Cold/Archiveライフサイクル | 24時間でHot→Cold、一定期間後にArchive(S3)へ。スナップショット同梱 | 提案 | — |
+| [0041](0041-robot-live-video-viewing.md) | ロボット映像のリアルタイム視聴 | WebRTC第一候補、視聴者がいない間は配信停止。方式は実装PRで比較 | 提案 | — |
+| [0042](0042-robot-remote-command-authorization-gateway.md) | ロボット遠隔命令の認可ゲートウェイ | `pkg/authz`を再利用し、直接接続を禁止。サービス間認証はADR 0031に従う | 提案 | — |
+| [0043](0043-business-alert-and-system-error-separation.md) | 業務アラートとシステムエラーの記録先分離 | 4分類(BIZ/SYS)でDB通知とログを分ける。IDはADR 0016/0023を再利用(新設しない) | 提案 | — |
+| [0044](0044-testability-clock-and-io-ports.md) | テスト容易性: Clock/AWS/実機I/Oのポート分離 | 時間とAWS呼び出しをポート越しに抽象化し、評価の大半をローカルgo testで完結させる | 提案 | — |
+| [0045](0045-schedule-robot-tenant-offboarding-and-retention.md) | テナント退会時のスケジュール・ロボット台帳の削除・保持方針 | 即時の通信遮断、猶予期間後の個人情報削除、監査データは匿名化して法定保存期間保持 | 提案 | — |
+| [0046](0046-robot-device-credential-lifecycle.md) | ロボット実機のデバイス資格情報ライフサイクル | 個体ごとのX.509証明書、フリートプロビジョニング、自動ローテーション、即時失効 | 提案 | — |
+| [0047](0047-schedule-job-separation-and-multi-channel-advance.md) | スケジュールとジョブの分離、複数経路からのステップ進行制御 | Schedule/Jobを分離。事前配布+ACKをRUNNING遷移のゲートにし、CAS判定をバックエンドに一元化 | 提案 | — |
+| [0048](0048-robot-ota-maintenance-and-zero-downtime-cloud.md) | ロボットフリートのOTAメンテナンスとクラウド無停止運用 | 1テナント1台までのローリング更新、IoT Jobsのカナリア配信、SSM Parameter StoreのメンテナンスモードフラグがADR0035の最初の適用例 | 提案 | — |
+| [0049](0049-robot-face-asset-prefetch-and-state-sync.md) | ロボットの顔アセット事前配布と軽量な状態同期 | 顔は映像でなく状態コードのみ同期。アセットはS3+CloudFrontで事前配布。レンダリング方式は本リポジトリの対象外 | 提案 | — |
+| [0050](0050-job-steps-and-behavior-policies.md) | Jobは順次ステップと常駐の振る舞いポリシーに分ける | 移動・設備連携等のステップと、人検知時の反射行動等の常駐ポリシーを分離。ポリシー判定はエッジで完結 | 提案 | — |
+| [0051](0051-robot-edge-scope-and-repo-placement.md) | ロボットエッジ(Rust/ラズパイ)をこのリポジトリで扱う方針 | 新規`robot-edge/`(Cargo workspace)を追加。ADR0003の1サービス=1パイプラインの対象外とし、配布はADR0048のOTAを再利用 | 提案 | — |
+| [0052](0052-robot-edge-cargo-workspace-and-nodes.md) | Cargo workspace構成とノード分割 | 共通型クレート+役割ごとのバイナリ(motor-control/safety-monitor/cloud-sync/scheduler)。ノード間IPCはまずUnixソケット、Zenoh等は将来候補 | 提案 | — |
+| [0053](0053-robot-edge-shared-types-from-proto.md) | エッジ側の型定義は`schedulerobot.proto`を単一の正本にする | Rust側は`prost`で同じprotoから生成し、独自に型を再定義しない。GraphQLはエッジが参照しない | 提案 | — |
+| [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | フェイルセーフ・デッドマンスイッチの発火条件 | ローカルノードの応答なしでのみ緊急停止。クラウドとの通信断単体では発火させない(ADR0047のオフライン継続と区別) | 提案 | — |
+| [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のオフライン永続化とReconcile | ローカルSQLiteにJob状態を保存。再接続時にReconcileStepsでクラウドへ事後同期。クラウドが正本という原則は維持 | 提案 | — |
 
 ADR を追加したら、この表に1行足す。

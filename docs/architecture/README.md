@@ -16,6 +16,7 @@ covers:
 | --- | --- |
 | CI/CD の流れと初回デプロイの順序 | [CI/CD とデプロイ](cicd.md) |
 | 未実装のことと技術的負債 | [既知のギャップ](known-gaps.md) |
+| スケジュール・ロボット連携(提案段階)の未決事項 | [スケジュール・ロボット連携の既知のギャップ](known-gaps-schedule-robot.md) |
 | 検討したうえで今はやらないこと | [今はやらないこと](deferred.md) |
 | 無停止・冪等性の対応状況 | [信頼性チェックリスト](reliability-checklist.md) |
 | 文書の主張を確かめるテスト | [文書を確かめるテスト](fitness-functions.md) |
