@@ -64,6 +64,11 @@ enum Reversibility {
   IRREVERSIBLE
 }
 
+enum LocationType {
+  DELIVERY_POINT
+  FACILITY
+}
+
 type Schedule {
   id: ID!
   # tenantId is never exposed as a client-settable field — the server
@@ -84,11 +89,13 @@ type Schedule {
   # Unset for MEETING schedules (docs/adr/0047: Job is ROBOT_CONTROL-only).
   # Resolved via ScheduleRobotService.GetJob, not a separate GraphQL query.
   job: Job
+  planId: ID # ROBOT_CONTROL only, required (docs/adr/0057)
 }
 
 type Job {
   id: ID!
   scheduleId: ID!
+  planId: ID! # the Plan this Job's steps were snapshotted from (docs/adr/0057); later Plan edits never change an already-generated Job
   jobVersion: Int!
   status: JobStatus!
   startAt: DateTime! # mirrors Schedule.startAt; the robot's autonomous start trigger when unreachable at that instant (docs/adr/0047)
@@ -96,6 +103,36 @@ type Job {
   currentStepIndex: Int!
   steps: [Step!]!
   behaviorPolicies: [BehaviorPolicy!]!
+}
+
+# A reusable work-plan template (docs/adr/0057). ROBOT_CONTROL schedules
+# reference one by planId; editing a Plan never retroactively changes a
+# Job already generated from it.
+type Plan {
+  id: ID!
+  name: String!
+  createdByUserSub: String!
+  version: Int!
+  steps: [Step!]!
+  behaviorPolicies: [BehaviorPolicy!]!
+}
+
+type Site {
+  id: ID!
+  name: String!
+}
+
+type Floor {
+  id: ID!
+  siteId: ID!
+  name: String!
+}
+
+type Location {
+  id: ID!
+  floorId: ID!
+  name: String!
+  locationType: LocationType!
 }
 
 type Step {
@@ -128,6 +165,59 @@ input CreateScheduleInput {
   assignedRobotId: ID # ROBOT_CONTROL only, optional explicit individual
   participantUserSubs: [String!] # MEETING only
   meetingUrl: String # MEETING only
+  planId: ID # ROBOT_CONTROL only, required
+}
+
+input CreatePlanInput {
+  name: String!
+  steps: [StepInput!]!
+  behaviorPolicies: [BehaviorPolicyInput!]!
+}
+
+input UpdatePlanInput {
+  planId: ID!
+  version: Int! # CAS precondition against Plan.version
+  name: String!
+  steps: [StepInput!]!
+  behaviorPolicies: [BehaviorPolicyInput!]!
+}
+
+type UpdatePlanPayload {
+  accepted: Boolean!
+  plan: Plan! # current state either way; if accepted is false, plan.version is the actual value to retry against
+}
+
+# Mirrors Step/BehaviorPolicy for write operations; reversibility is never
+# client-settable (it is derived server-side from stepType, docs/adr/0056).
+input StepInput {
+  stepIndex: Int!
+  stepType: StepType!
+  destinationId: ID
+  facilityId: ID
+  facilityActionCode: String
+  confirmationPromptCode: String
+}
+
+input BehaviorPolicyInput {
+  triggerType: TriggerType!
+  reactionType: ReactionType!
+  reactionPromptCode: String
+  cooldownSeconds: Int!
+}
+
+input CreateSiteInput {
+  name: String!
+}
+
+input CreateFloorInput {
+  siteId: ID!
+  name: String!
+}
+
+input CreateLocationInput {
+  floorId: ID!
+  name: String!
+  locationType: LocationType!
 }
 
 input UpdateScheduleInput {
@@ -172,6 +262,12 @@ type Query {
   # tenant" — this mirrors ScheduleRobotService.ListSchedules exactly.
   schedules(ownerUserSub: String, pageSize: Int, pageToken: String): ScheduleConnection!
     @auth(requires: "schedule:read")
+
+  plan(id: ID!): Plan @auth(requires: "plan:read")
+  plans(pageSize: Int, pageToken: String): [Plan!]! @auth(requires: "plan:read")
+
+  # Omit floorId to list every Location in the caller's tenant.
+  locations(floorId: ID, pageSize: Int, pageToken: String): [Location!]! @auth(requires: "schedule:read")
 }
 
 type Mutation {
@@ -187,4 +283,11 @@ type Mutation {
   # channel is implicitly APP for every GraphQL caller (docs/adr/0047);
   # there is no channel argument to spoof.
   advanceStep(input: AdvanceStepInput!): AdvanceStepPayload @auth(requires: "job:advance")
+
+  createPlan(input: CreatePlanInput!): Plan @auth(requires: "plan:write")
+  updatePlan(input: UpdatePlanInput!): UpdatePlanPayload @auth(requires: "plan:write")
+
+  createSite(input: CreateSiteInput!): Site @auth(requires: "site:manage")
+  createFloor(input: CreateFloorInput!): Floor @auth(requires: "site:manage")
+  createLocation(input: CreateLocationInput!): Location @auth(requires: "site:manage")
 }

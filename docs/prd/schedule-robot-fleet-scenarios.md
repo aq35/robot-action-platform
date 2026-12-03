@@ -55,9 +55,12 @@ MTGは作業計画・現場利用者・保守担当者に相当する概念を�
 | 誰が異常対応・復旧判定を行うのか | 業務管理者・保守担当者のロール | **ない**。現状の権限モデルは「テナント管理者」「一般利用者」の2種のみ([ADR 0037](../adr/0037-multi-tenant-boundary.md)) |
 | 誰が故障からの復帰を許可するのか | 保守権限 | ADR 0048は`MAINTENANCE`→`AVAILABLE`の遷移は決めたが、誰の権限で行うかは未定義 |
 
-## 結論
+## 結論と対応
 
-本シナリオで見つかった不足のうち、最も影響が大きいのは**「作業計画・テンプレート」という概念そのものが存在しないこと**。現在のScheduleは「いつ・誰が・どの機種を」までしか表せず、「何をさせるか」を誰が・いつ・どう作るかが未定義のまま、JobのStep配列を直接クラウドが持つ前提で設計が進んでいた。
-次に影響が大きいのは、**業務管理者・保守担当者という業務ロールが権限モデルに存在しないこと**。
+本シナリオで見つかった不足への対応を以下の通り決定した。
 
-これらをどう設計に反映するかは、本文書の次の作業として別途検討する。[docs/prd/schedule-robot-fleet.md](schedule-robot-fleet.md)の要件・ADR 0037の権限モデル・proto/GraphQLスキーマのいずれにも影響するため、着手前に方針を確認する。
+- **作業計画・テンプレート**: Scheduleとは別の再利用可能なエンティティ(Plan)として新設した([ADR 0057](../adr/0057-work-plan-template-entity.md))。ROBOT_CONTROLのScheduleは`plan_id`を参照し、Jobは配布時点のPlanのスナップショットを持つ。
+- **拠点・配送先・設備の登録**: Site/Floor/Locationの3階層マスタを新設した([ADR 0058](../adr/0058-site-floor-location-master-data.md))。Planの各Stepはこのマスタの`location_id`を参照する。
+- **業務ロール**: 固定のロール名(enum)は作らず、[ADR 0011](../adr/0011-authorization-permission-based.md)の既存の permission ベースの認可をそのまま再利用する([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。本文書の5つの役割は、permissionの組み合わせ例として扱う。
+
+[docs/prd/schedule-robot-fleet.md](schedule-robot-fleet.md)・proto/GraphQLスキーマには反映済み。具体的なテーブル設計・ポリシー設定は実装PRで決める。

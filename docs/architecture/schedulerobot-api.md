@@ -11,6 +11,14 @@
 
 | RPC | リクエスト | レスポンス | 説明 |
 | --- | --- | --- | --- |
+| `CreatePlan` | [CreatePlanRequest](#createplanrequest) | [CreatePlanResponse](#createplanresponse) | Work-plan templates (docs/adr/0057). ROBOT_CONTROL schedules reference a plan_id rather than embedding Steps directly. |
+| `UpdatePlan` | [UpdatePlanRequest](#updateplanrequest) | [UpdatePlanResponse](#updateplanresponse) | — |
+| `GetPlan` | [GetPlanRequest](#getplanrequest) | [GetPlanResponse](#getplanresponse) | — |
+| `ListPlans` | [ListPlansRequest](#listplansrequest) | [ListPlansResponse](#listplansresponse) | — |
+| `CreateSite` | [CreateSiteRequest](#createsiterequest) | [CreateSiteResponse](#createsiteresponse) | Site/Floor/Location master data (docs/adr/0058). Step.destination_id and Step.facility_id reference a location_id registered here. |
+| `CreateFloor` | [CreateFloorRequest](#createfloorrequest) | [CreateFloorResponse](#createfloorresponse) | — |
+| `CreateLocation` | [CreateLocationRequest](#createlocationrequest) | [CreateLocationResponse](#createlocationresponse) | — |
+| `ListLocations` | [ListLocationsRequest](#listlocationsrequest) | [ListLocationsResponse](#listlocationsresponse) | — |
 | `CreateSchedule` | [CreateScheduleRequest](#createschedulerequest) | [CreateScheduleResponse](#createscheduleresponse) | Reserves a time slot. schedule_type decides whether a Job is ever generated for it (see Schedule.schedule_type below). |
 | `GetSchedule` | [GetScheduleRequest](#getschedulerequest) | [GetScheduleResponse](#getscheduleresponse) | — |
 | `UpdateSchedule` | [UpdateScheduleRequest](#updateschedulerequest) | [UpdateScheduleResponse](#updatescheduleresponse) | Changes a schedule before it starts (PRD "開始前のスケジュールは登録者・ テナント管理者が変更・キャンセルできる"). Uses the same version check as CancelSchedule to reject edits that race with an already-prefetched Job (docs/adr/0047, "事前配布後・開始前の事後変更・キャンセル"). |
@@ -39,6 +47,7 @@
 | 10 | `version` | `int32` | incremented on every update; used to reject edits racing a prefetched Job (docs/adr/0047) |
 | 11 | `participant_user_subs` | `repeated string` | MEETING only; opaque subject IDs, not a foreign key (docs/adr/0025) |
 | 12 | `meeting_url` | `string` | MEETING only; an externally-issued URL the owner holds and shares (PRD "初期スコープ外" — never issued by this service) |
+| 13 | `plan_id` | `string` | ROBOT_CONTROL only, required (docs/adr/0057) |
 
 ### CreateScheduleRequest
 
@@ -51,6 +60,7 @@
 | 5 | `assigned_robot_id` | `string` | optional explicit individual, ROBOT_CONTROL only |
 | 6 | `participant_user_subs` | `repeated string` | MEETING only |
 | 7 | `meeting_url` | `string` | MEETING only |
+| 8 | `plan_id` | `string` | ROBOT_CONTROL only, required (docs/adr/0057); the Job's Steps are snapshotted from this Plan at prefetch time |
 
 ### CreateScheduleResponse
 
@@ -118,12 +128,13 @@
 
 ### Job
 
-Job is generated only for ROBOT_CONTROL schedules (see ScheduleType.MEETING). The cloud copy is always authoritative for existence/assignment/changes (docs/adr/0047, "責務の整理"); the robot only ever executes the steps it was handed.
+Job is generated only for ROBOT_CONTROL schedules (see ScheduleType.MEETING). The cloud copy is always authoritative for existence/assignment/changes (docs/adr/0047, "責務の整理"); the robot only ever executes the steps it was handed. Its steps/behavior_policies are a snapshot copied from the Schedule's Plan at prefetch time (docs/adr/0057) — later edits to the Plan never retroactively change an already-generated Job.
 
 | # | フィールド | 型 | 説明 |
 | ---: | --- | --- | --- |
 | 1 | `job_id` | `string` | — |
 | 2 | `schedule_id` | `string` | — |
+| 10 | `plan_id` | `string` | the Plan this Job's steps were snapshotted from |
 | 3 | `job_version` | `int32` | incremented on any post-prefetch edit (docs/adr/0047) |
 | 4 | `status` | `JobStatus` | — |
 | 5 | `expires_at` | `string` | RFC3339 UTC; reuses docs/adr/0039's plan-expiry mechanism |
@@ -222,3 +233,153 @@ Evaluated entirely on-edge; the backend never participates in trigger detection 
 | ---: | --- | --- | --- |
 | 1 | `job` | [Job](#job) | — |
 | 2 | `accepted_count` | `int32` | local_advances applied before the first CAS mismatch, if any |
+
+### Plan
+
+A reusable work-plan template. ROBOT_CONTROL schedules reference one by plan_id (Schedule.plan_id); the Job generated from such a schedule is a point-in-time snapshot of this Plan's steps, not a live reference.
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plan_id` | `string` | — |
+| 2 | `tenant_id` | `string` | set by the server from auth context; never accepted from the client on write |
+| 3 | `name` | `string` | — |
+| 4 | `created_by_user_sub` | `string` | opaque subject ID, not a foreign key (docs/adr/0025) |
+| 5 | `version` | `int32` | incremented on every update |
+| 6 | `steps` | repeated [Step](#step) | — |
+| 7 | `behavior_policies` | repeated [BehaviorPolicy](#behaviorpolicy) | — |
+
+### CreatePlanRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `name` | `string` | — |
+| 2 | `steps` | repeated [Step](#step) | — |
+| 3 | `behavior_policies` | repeated [BehaviorPolicy](#behaviorpolicy) | — |
+
+### CreatePlanResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plan` | [Plan](#plan) | — |
+
+### UpdatePlanRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plan_id` | `string` | — |
+| 2 | `version` | `int32` | CAS precondition against Plan.version |
+| 3 | `name` | `string` | — |
+| 4 | `steps` | repeated [Step](#step) | — |
+| 5 | `behavior_policies` | repeated [BehaviorPolicy](#behaviorpolicy) | — |
+
+### UpdatePlanResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `accepted` | `bool` | — |
+| 2 | `plan` | [Plan](#plan) | current state either way; if accepted is false, plan.version is the actual value to retry against |
+
+### GetPlanRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plan_id` | `string` | — |
+
+### GetPlanResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plan` | [Plan](#plan) | — |
+
+### ListPlansRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `page_size` | `int32` | — |
+| 2 | `page_token` | `string` | — |
+
+### ListPlansResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `plans` | repeated [Plan](#plan) | — |
+| 2 | `next_page_token` | `string` | — |
+
+### Site
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `site_id` | `string` | — |
+| 2 | `tenant_id` | `string` | — |
+| 3 | `name` | `string` | — |
+
+### Floor
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `floor_id` | `string` | — |
+| 2 | `site_id` | `string` | — |
+| 3 | `name` | `string` | — |
+
+### Location
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `location_id` | `string` | — |
+| 2 | `floor_id` | `string` | — |
+| 3 | `name` | `string` | — |
+| 4 | `location_type` | `LocationType` | — |
+
+### CreateSiteRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `name` | `string` | — |
+
+### CreateSiteResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `site` | [Site](#site) | — |
+
+### CreateFloorRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `site_id` | `string` | — |
+| 2 | `name` | `string` | — |
+
+### CreateFloorResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `floor` | [Floor](#floor) | — |
+
+### CreateLocationRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `floor_id` | `string` | — |
+| 2 | `name` | `string` | — |
+| 3 | `location_type` | `LocationType` | — |
+
+### CreateLocationResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `location` | [Location](#location) | — |
+
+### ListLocationsRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `floor_id` | `string` | unset lists every Location in the caller's tenant |
+| 2 | `page_size` | `int32` | — |
+| 3 | `page_token` | `string` | — |
+
+### ListLocationsResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `locations` | repeated [Location](#location) | — |
+| 2 | `next_page_token` | `string` | — |

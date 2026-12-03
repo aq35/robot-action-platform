@@ -12,6 +12,20 @@ option go_package = "github.com/kazumahosobe/turbo-octo-funicular/pkg/schedulero
 // tenant_id is never taken from request fields — it comes only from the
 // caller's verified auth context (docs/adr/0037).
 service ScheduleRobotService {
+  // Work-plan templates (docs/adr/0057). ROBOT_CONTROL schedules reference
+  // a plan_id rather than embedding Steps directly.
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse);
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse);
+  rpc GetPlan(GetPlanRequest) returns (GetPlanResponse);
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
+
+  // Site/Floor/Location master data (docs/adr/0058). Step.destination_id
+  // and Step.facility_id reference a location_id registered here.
+  rpc CreateSite(CreateSiteRequest) returns (CreateSiteResponse);
+  rpc CreateFloor(CreateFloorRequest) returns (CreateFloorResponse);
+  rpc CreateLocation(CreateLocationRequest) returns (CreateLocationResponse);
+  rpc ListLocations(ListLocationsRequest) returns (ListLocationsResponse);
+
   // Reserves a time slot. schedule_type decides whether a Job is ever
   // generated for it (see Schedule.schedule_type below).
   rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
@@ -77,6 +91,7 @@ message Schedule {
   int32 version = 10; // incremented on every update; used to reject edits racing a prefetched Job (docs/adr/0047)
   repeated string participant_user_subs = 11; // MEETING only; opaque subject IDs, not a foreign key (docs/adr/0025)
   string meeting_url = 12; // MEETING only; an externally-issued URL the owner holds and shares (PRD "初期スコープ外" — never issued by this service)
+  string plan_id = 13; // ROBOT_CONTROL only, required (docs/adr/0057)
 }
 
 message CreateScheduleRequest {
@@ -87,6 +102,7 @@ message CreateScheduleRequest {
   string assigned_robot_id = 5; // optional explicit individual, ROBOT_CONTROL only
   repeated string participant_user_subs = 6; // MEETING only
   string meeting_url = 7; // MEETING only
+  string plan_id = 8; // ROBOT_CONTROL only, required (docs/adr/0057); the Job's Steps are snapshotted from this Plan at prefetch time
 }
 
 message CreateScheduleResponse {
@@ -153,10 +169,13 @@ enum JobStatus {
 // Job is generated only for ROBOT_CONTROL schedules (see ScheduleType.MEETING).
 // The cloud copy is always authoritative for existence/assignment/changes
 // (docs/adr/0047, "責務の整理"); the robot only ever executes the steps it
-// was handed.
+// was handed. Its steps/behavior_policies are a snapshot copied from the
+// Schedule's Plan at prefetch time (docs/adr/0057) — later edits to the
+// Plan never retroactively change an already-generated Job.
 message Job {
   string job_id = 1;
   string schedule_id = 2;
+  string plan_id = 10; // the Plan this Job's steps were snapshotted from
   int32 job_version = 3; // incremented on any post-prefetch edit (docs/adr/0047)
   JobStatus status = 4;
   string expires_at = 5; // RFC3339 UTC; reuses docs/adr/0039's plan-expiry mechanism
@@ -265,4 +284,125 @@ message ReconciledAdvance {
 message ReconcileStepsResponse {
   Job job = 1;
   int32 accepted_count = 2; // local_advances applied before the first CAS mismatch, if any
+}
+
+// --- Plan (docs/adr/0057) ---------------------------------------------------
+
+// A reusable work-plan template. ROBOT_CONTROL schedules reference one by
+// plan_id (Schedule.plan_id); the Job generated from such a schedule is a
+// point-in-time snapshot of this Plan's steps, not a live reference.
+message Plan {
+  string plan_id = 1;
+  string tenant_id = 2; // set by the server from auth context; never accepted from the client on write
+  string name = 3;
+  string created_by_user_sub = 4; // opaque subject ID, not a foreign key (docs/adr/0025)
+  int32 version = 5; // incremented on every update
+  repeated Step steps = 6;
+  repeated BehaviorPolicy behavior_policies = 7;
+}
+
+message CreatePlanRequest {
+  string name = 1;
+  repeated Step steps = 2;
+  repeated BehaviorPolicy behavior_policies = 3;
+}
+
+message CreatePlanResponse {
+  Plan plan = 1;
+}
+
+message UpdatePlanRequest {
+  string plan_id = 1;
+  int32 version = 2; // CAS precondition against Plan.version
+  string name = 3;
+  repeated Step steps = 4;
+  repeated BehaviorPolicy behavior_policies = 5;
+}
+
+message UpdatePlanResponse {
+  bool accepted = 1;
+  Plan plan = 2; // current state either way; if accepted is false, plan.version is the actual value to retry against
+}
+
+message GetPlanRequest {
+  string plan_id = 1;
+}
+
+message GetPlanResponse {
+  Plan plan = 1;
+}
+
+message ListPlansRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListPlansResponse {
+  repeated Plan plans = 1;
+  string next_page_token = 2;
+}
+
+// --- Site / Floor / Location (docs/adr/0058) --------------------------------
+
+enum LocationType {
+  LOCATION_TYPE_UNSPECIFIED = 0;
+  DELIVERY_POINT = 1; // a Step.destination_id target
+  FACILITY = 2; // a Step.facility_id target (docs/adr/0050)
+}
+
+message Site {
+  string site_id = 1;
+  string tenant_id = 2;
+  string name = 3;
+}
+
+message Floor {
+  string floor_id = 1;
+  string site_id = 2;
+  string name = 3;
+}
+
+message Location {
+  string location_id = 1;
+  string floor_id = 2;
+  string name = 3;
+  LocationType location_type = 4;
+}
+
+message CreateSiteRequest {
+  string name = 1;
+}
+
+message CreateSiteResponse {
+  Site site = 1;
+}
+
+message CreateFloorRequest {
+  string site_id = 1;
+  string name = 2;
+}
+
+message CreateFloorResponse {
+  Floor floor = 1;
+}
+
+message CreateLocationRequest {
+  string floor_id = 1;
+  string name = 2;
+  LocationType location_type = 3;
+}
+
+message CreateLocationResponse {
+  Location location = 1;
+}
+
+message ListLocationsRequest {
+  string floor_id = 1; // unset lists every Location in the caller's tenant
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListLocationsResponse {
+  repeated Location locations = 1;
+  string next_page_token = 2;
 }

@@ -27,5 +27,9 @@
 - **NTP時刻同期の失敗・巻き戻り時の実機の動作が未確定**: [ADR 0039](../adr/0039-robot-two-layer-state-management.md)はNTP同期のみを決めており、同期失敗時・時刻が巻き戻った場合のJob実行(特に`expires_at`判定)への影響は未検討。
 - **Hot→Cold移行で終了済みデータ1件ごとにEventBridge Schedulerを登録する方式の費用対効果が未検証**: [ADR 0036](../adr/0036-event-driven-schedule-and-robot-control.md)・[ADR 0040](../adr/0040-schedule-data-lifecycle.md)の前提。件数が増えた場合にバッチ移行への切り替えが必要かは未検証。
 - **PRD・ADR・Protobuf・GraphQL間の整合性を保証する仕組みがない**: PR #19レビューで、GraphQLの`Schedule.job`に対応するProtobuf RPCの欠落、`ownerUserSub`省略時の意味の相違など複数の不整合が見つかり、本コミットで修正した。個別の不整合よりも、こうした食い違いを機械的に検知する仕組み自体がないことが本質的な課題。`check_docs.py`に契約間の対応チェックを追加するかは未検討。
+- **Planのバージョニング・スナップショット方式の具体的な実装が未確定**: Jobへのコピー方法(全量コピーか差分か)、Planのテーブル設計は未決([ADR 0057](../adr/0057-work-plan-template-entity.md))。
+- **拠点マスタ(Site/Floor/Location)の権限粒度が未確定**: フロア単位でのアクセス制限が将来必要になるかは未検証([ADR 0058](../adr/0058-site-floor-location-master-data.md))。
+- **`robot:maintain`・`robot:replace`permissionに対応するGraphQL操作がまだ未定義**: 保守担当者による`MAINTENANCE`→`AVAILABLE`復帰や、業務管理者による代替機確定([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)の物理停止確認を含む)のAPIは、本コミットではスキーマに追加していない([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
+- **テナントごとのロール編集UIの要否が未確定**: [ADR 0011](../adr/0011-authorization-permission-based.md)のPBAC的なCasbinポリシーをそのまま使うか、管理画面での編集を提供するかは未決([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
 
 [既知のギャップに戻る](known-gaps.md)

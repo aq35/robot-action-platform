@@ -83,5 +83,8 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | フェイルセーフ・デッドマンスイッチの発火条件 | ローカルノードの応答なしでのみ緊急停止。クラウドとの通信断単体では発火させない(ADR0047のオフライン継続と区別) | 提案 | — |
 | [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のオフライン永続化とReconcile | ローカルSQLiteにJob状態を保存。再接続時にReconcileStepsでクラウドへ事後同期。クラウドが正本という原則は維持 | 提案 | — |
 | [0056](0056-cloud-authority-vs-physical-execution-state.md) | クラウドの正本・実機の物理的実行・確認済み状態を区別する | PR#19レビューで判明した矛盾への対応。不可逆なStepはCAS不一致でも無条件上書きせず人間の確認を求める。FAILEDは物理停止の証明ではない | 提案 | — |
+| [0057](0057-work-plan-template-entity.md) | 作業計画(Plan)を再利用可能なテンプレートとして分離する | ScheduleとPlanを分離。ROBOT_CONTROLはplan_idを参照し、Jobは配布時点のスナップショットを持つ | 提案 | — |
+| [0058](0058-site-floor-location-master-data.md) | 拠点(Site/Floor/Location)マスタデータを新設する | destination_id/facility_idの登録元を定義。3階層でテナント境界内に限定 | 提案 | — |
+| [0059](0059-schedule-robot-permission-model.md) | 本ドメインの権限はpermissionベースとし、ロール名を固定しない | ADR 0011の既存の仕組みを再利用。業務シナリオの5役割はpermissionの組み合わせ例として扱う | 提案 | — |
 
 ADR を追加したら、この表に1行足す。
