@@ -31,5 +31,7 @@
 - **拠点マスタ(Site/Floor/Location)の権限粒度が未確定**: フロア単位でのアクセス制限が将来必要になるかは未検証([ADR 0058](../adr/0058-site-floor-location-master-data.md))。
 - **`robot:maintain`・`robot:replace`permissionに対応するGraphQL操作がまだ未定義**: 保守担当者による`MAINTENANCE`→`AVAILABLE`復帰や、業務管理者による代替機確定([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)の物理停止確認を含む)のAPIは、本コミットではスキーマに追加していない([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
 - **テナントごとのロール編集UIの要否が未確定**: [ADR 0011](../adr/0011-authorization-permission-based.md)のPBAC的なCasbinポリシーをそのまま使うか、管理画面での編集を提供するかは未決([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
+- **本線変更(個人・家庭向け、2026-12-04)に伴う未着手事項**: 既存ADR(0036〜0059)のうち「要見直し」と分類したもの([関連ADR](../prd/schedule-robot-fleet-related-adrs.md)の整理表)は、まだADR本文を更新していない。Scheduleのトリガー種別拡張(時間指定以外への対応)が最も影響が大きい。
+- **同一家庭内の複数台ロボット間の連携方式が未確定**: 具体的な通信方式([ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)のノード間IPCの延長か、クラウド経由か)は未検討。
 
 [既知のギャップに戻る](known-gaps.md)
