@@ -33,6 +33,7 @@ review_by: "2027-03-31"
 
 - 通常のリリース(機能追加・バグ修正)は、既存の[ADR 0002](0002-cicd-hybrid-pipeline.md)のCodePipelineデプロイ戦略と[ADR 0027](0027-compatible-database-releases.md)の互換マイグレーションにより、無停止で行う。本ADRはこの既存方針を変更しない。
 - 大規模データ移行など、一時的な書き込み制限が必要な場合に備え、SSM Parameter Storeに真偽値のメンテナンスフラグ(`MAINTENANCE_MODE`)を1つ持つ。GraphQLの書き込み系Mutationは、このフラグが真のとき`ERR_SYSTEM_MAINTENANCE`を返して処理を拒否する。参照系(Query)は止めない。
+  - **緊急停止は例外とする(PR #19レビューで判明した矛盾への対応)**: [schedulerobot.graphql](../../proto/schedulerobot/v1/schedulerobot.graphql)の緊急停止は`cancelSchedule(emergencyStop: true)`という書き込み系Mutationそのものであり、「書き込み系Mutationを一律拒否」をそのまま適用すると緊急停止も拒否されてしまう。`emergencyStop: true`を指定した呼び出しは、`MAINTENANCE_MODE`の対象から明示的に除外する(新規予約の登録・変更のみを制限の対象にする)。
 - メンテナンスモード中も、配布済みのロボットの自律稼働([ADR 0036](0036-event-driven-schedule-and-robot-control.md)のイベント駆動処理)・緊急停止操作は継続する。クラウドの書き込み制限は、新規の予約登録・変更のみを対象にする。
 - 本ADRは、[ADR 0035](0035-feature-flag-standard.md)が「動的な切り替えが実際に必要になった時点で検討する」としていたAppConfig等の動的フラグ管理の、最初の具体的な対象・手順になる。今回はAppConfigではなく、より単純なSSM Parameter Storeを使う。デプロイを伴わない切り替えが1個のブール値で足りるため、AppConfigの段階的デプロイ機能までは必要ない。
 

@@ -12,8 +12,11 @@
 | RPC | リクエスト | レスポンス | 説明 |
 | --- | --- | --- | --- |
 | `CreateSchedule` | [CreateScheduleRequest](#createschedulerequest) | [CreateScheduleResponse](#createscheduleresponse) | Reserves a time slot. schedule_type decides whether a Job is ever generated for it (see Schedule.schedule_type below). |
+| `GetSchedule` | [GetScheduleRequest](#getschedulerequest) | [GetScheduleResponse](#getscheduleresponse) | — |
+| `UpdateSchedule` | [UpdateScheduleRequest](#updateschedulerequest) | [UpdateScheduleResponse](#updatescheduleresponse) | Changes a schedule before it starts (PRD "開始前のスケジュールは登録者・ テナント管理者が変更・キャンセルできる"). Uses the same version check as CancelSchedule to reject edits that race with an already-prefetched Job (docs/adr/0047, "事前配布後・開始前の事後変更・キャンセル"). |
 | `CancelSchedule` | [CancelScheduleRequest](#cancelschedulerequest) | [CancelScheduleResponse](#cancelscheduleresponse) | Cancels a schedule before it starts, or requests an emergency stop of one already RUNNING. Authorization is checked per docs/adr/0042. |
 | `ListSchedules` | [ListSchedulesRequest](#listschedulesrequest) | [ListSchedulesResponse](#listschedulesresponse) | — |
+| `GetJob` | [GetJobRequest](#getjobrequest) | [GetJobResponse](#getjobresponse) | Returns the Job generated for a ROBOT_CONTROL schedule, if any (docs/adr/0047; MEETING schedules never have one). |
 | `AckJob` | [AckJobRequest](#ackjobrequest) | [AckJobResponse](#ackjobresponse) | Robot-side: acknowledges receipt of a prefetched Job. Required before the Schedule can transition to RUNNING (docs/adr/0047, "事前配布と開始ゲート"). |
 | `AdvanceStep` | [AdvanceStepRequest](#advancesteprequest) | [AdvanceStepResponse](#advancestepresponse) | Advances a Job step from either channel (smartphone app or robot touchpanel). The backend is the sole authority for the transition (docs/adr/0047, "判定はバックエンドで一元化する"); step_index is a Compare-And-Swap precondition, not an instruction to set a value. |
 | `ReconcileSteps` | [ReconcileStepsRequest](#reconcilestepsrequest) | [ReconcileStepsResponse](#reconcilestepsresponse) | Robot-side: reconciles step-advance operations recorded locally during a transient disconnect (docs/adr/0047, "一時的な通信断時のローカル優先と事後同期"). |
@@ -33,6 +36,9 @@
 | 7 | `owner_user_sub` | `string` | opaque subject ID, not a foreign key (docs/adr/0025) |
 | 8 | `assigned_robot_id` | `string` | unset for MEETING schedules |
 | 9 | `status_reason_code` | `string` | language-independent (docs/prd GL-03); unset unless status is FAILED/CANCELED |
+| 10 | `version` | `int32` | incremented on every update; used to reject edits racing a prefetched Job (docs/adr/0047) |
+| 11 | `participant_user_subs` | `repeated string` | MEETING only; opaque subject IDs, not a foreign key (docs/adr/0025) |
+| 12 | `meeting_url` | `string` | MEETING only; an externally-issued URL the owner holds and shares (PRD "初期スコープ外" — never issued by this service) |
 
 ### CreateScheduleRequest
 
@@ -43,6 +49,8 @@
 | 3 | `end_at` | `string` | — |
 | 4 | `robot_model_id` | `string` | ROBOT_CONTROL only; server assigns an available individual (docs/adr/0038) |
 | 5 | `assigned_robot_id` | `string` | optional explicit individual, ROBOT_CONTROL only |
+| 6 | `participant_user_subs` | `repeated string` | MEETING only |
+| 7 | `meeting_url` | `string` | MEETING only |
 
 ### CreateScheduleResponse
 
@@ -50,12 +58,42 @@
 | ---: | --- | --- | --- |
 | 1 | `schedule` | [Schedule](#schedule) | — |
 
+### GetScheduleRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `schedule_id` | `string` | — |
+
+### GetScheduleResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `schedule` | [Schedule](#schedule) | — |
+
+### UpdateScheduleRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `schedule_id` | `string` | — |
+| 2 | `version` | `int32` | CAS precondition against Schedule.version; stale edits are rejected |
+| 3 | `start_at` | `string` | — |
+| 4 | `end_at` | `string` | — |
+| 5 | `participant_user_subs` | `repeated string` | MEETING only |
+| 6 | `meeting_url` | `string` | MEETING only |
+
+### UpdateScheduleResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `accepted` | `bool` | — |
+| 2 | `schedule` | [Schedule](#schedule) | current state either way; if accepted is false, schedule.version is the actual value to retry against |
+
 ### CancelScheduleRequest
 
 | # | フィールド | 型 | 説明 |
 | ---: | --- | --- | --- |
 | 1 | `schedule_id` | `string` | — |
-| 2 | `emergency_stop` | `bool` | true only while status is RUNNING |
+| 2 | `emergency_stop` | `bool` | true only while status is RUNNING; never blocked by docs/adr/0048's MAINTENANCE_MODE |
 
 ### CancelScheduleResponse
 
@@ -67,7 +105,7 @@
 
 | # | フィールド | 型 | 説明 |
 | ---: | --- | --- | --- |
-| 1 | `owner_user_sub` | `string` | unset to list the caller's own tenant-wide view (admin only, docs/adr/0037) |
+| 1 | `owner_user_sub` | `string` | Unset (default): the caller's own schedules (as owner or participant). Set: an admin looking up a specific tenant member's schedules, still scoped server-side to the caller's own tenant (docs/adr/0037). There is no single value that means "every schedule in the tenant" — admins page through members, or a future admin-only aggregate query is added if that view turns out to be needed. |
 | 2 | `page_size` | `int32` | — |
 | 3 | `page_token` | `string` | — |
 
@@ -92,6 +130,19 @@ Job is generated only for ROBOT_CONTROL schedules (see ScheduleType.MEETING). Th
 | 6 | `current_step_index` | `int32` | CAS precondition value |
 | 7 | `steps` | repeated [Step](#step) | — |
 | 8 | `behavior_policies` | repeated [BehaviorPolicy](#behaviorpolicy) | — |
+| 9 | `start_at` | `string` | RFC3339 UTC, mirrors Schedule.start_at; the robot's autonomous start trigger when online but unreachable by the cloud at this instant (docs/adr/0047, "事前配布と開始ゲート") |
+
+### GetJobRequest
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `schedule_id` | `string` | — |
+
+### GetJobResponse
+
+| # | フィールド | 型 | 説明 |
+| ---: | --- | --- | --- |
+| 1 | `job` | [Job](#job) | unset if the schedule is MEETING or no Job has been generated yet |
 
 ### Step
 
@@ -105,6 +156,7 @@ Fields are intentionally high-level intent only (docs/adr/0050); the cloud never
 | 4 | `facility_id` | `string` | INTERACT_FACILITY only; opaque target-equipment identifier |
 | 5 | `facility_action_code` | `string` | INTERACT_FACILITY only; e.g. "OPEN", "CLOSE" — language-independent |
 | 6 | `confirmation_prompt_code` | `string` | WAIT_CONFIRMATION only; language-independent, resolved client-side (docs/adr/0009, docs/adr/0049) |
+| 7 | `reversibility` | `Reversibility` | docs/adr/0056; NAVIGATE is typically REVERSIBLE, INTERACT_FACILITY is typically IRREVERSIBLE — the exact default per step_type is decided in the implementation PR |
 
 ### BehaviorPolicy
 

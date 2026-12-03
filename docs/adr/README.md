@@ -82,5 +82,6 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0053](0053-robot-edge-shared-types-from-proto.md) | エッジ側の型定義は`schedulerobot.proto`を単一の正本にする | Rust側は`prost`で同じprotoから生成し、独自に型を再定義しない。GraphQLはエッジが参照しない | 提案 | — |
 | [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | フェイルセーフ・デッドマンスイッチの発火条件 | ローカルノードの応答なしでのみ緊急停止。クラウドとの通信断単体では発火させない(ADR0047のオフライン継続と区別) | 提案 | — |
 | [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のオフライン永続化とReconcile | ローカルSQLiteにJob状態を保存。再接続時にReconcileStepsでクラウドへ事後同期。クラウドが正本という原則は維持 | 提案 | — |
+| [0056](0056-cloud-authority-vs-physical-execution-state.md) | クラウドの正本・実機の物理的実行・確認済み状態を区別する | PR#19レビューで判明した矛盾への対応。不可逆なStepはCAS不一致でも無条件上書きせず人間の確認を求める。FAILEDは物理停止の証明ではない | 提案 | — |
 
 ADR を追加したら、この表に1行足す。

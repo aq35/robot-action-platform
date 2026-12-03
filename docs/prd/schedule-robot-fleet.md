@@ -53,6 +53,7 @@ review_by: "2027-02-28"
 | 予約時間枠(スケジュール)と実機が実行する作業単位(ジョブ)は別の概念として扱われる | ロボット実機は予約・時間枠を意識せず、配布されたジョブのステップだけを進行する(詳細は[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)) |
 | 作業ステップの「次へ進む」操作は、スマホアプリとロボット本体のタッチパネルUIの両方から行える | どちらの経路でも操作者が識別され、同時操作によるステップの飛び越え・巻き戻りが起きない(詳細は[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)) |
 | ロボットのOTA更新・物理点検は、同一テナント内の複数台を同時に止めない | 1テナント3台構成で、同時に`MAINTENANCE`になる個体は1台までに制限される(詳細は[ADR 0048](../adr/0048-robot-ota-maintenance-and-zero-downtime-cloud.md)) |
+| オフライン時の自律実行の継続と、クラウドからの即時キャンセルは両立しない。両立しない場合は、不可逆な操作の安全側を優先する | 不可逆な作業ステップ(設備操作等)は、実行直前にクラウドへの再接続を試み、再接続できない場合は実行せず待機する(詳細は[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)・[ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)) |
 | 大規模メンテナンス時も、配布済みロボットの自律稼働・緊急停止は止めない | クラウド側のメンテナンスモードは新規予約の書き込みのみを制限する(詳細は[ADR 0048](../adr/0048-robot-ota-maintenance-and-zero-downtime-cloud.md)) |
 
 ### 監視・遠隔操作

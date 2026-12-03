@@ -20,4 +20,12 @@
 - **エッジ側のローカル永続化(SQLite)の具体的なスキーマ・容量管理が未確定**: テーブル設計・ファイルサイズ上限・ローテーション方式は未決([ADR 0055](../adr/0055-robot-edge-offline-persistence-and-reconcile.md))。
 - **MQTTペイロードのシリアライズ形式(Protobufバイナリ or JSON)が未確定**: IoT Core Device Shadow経由(JSON前提)と、Job配布・ACK等の直接トピックとで形式の書き分けが必要になりそうだが未決([ADR 0053](../adr/0053-robot-edge-shared-types-from-proto.md))。
 
+- **Stepの可逆性属性(`reversible`/`irreversible`)の具体的なスキーマが未確定**: フィールド名・デフォルト値・判定基準は実装PRで決める([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
+- **代替機割り当て前の「物理的停止の確認」操作が未確定**: テナント管理者が現場確認を記録する具体的なUI・権限は未決([ADR 0038](../adr/0038-robot-pooling-and-failover.md)・[ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
+- **ハードウェアウォッチドッグの回路構成が未確定**: 継続信号の送信元・タイマーの具体的な実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **監査ログの改ざん耐性が未確定**: PRDのSC-03は「改ざん不能な形で追跡できる」ことを要求するが、[ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)は構造化ログの記録までしか決めていない。追記専用の保存先・ハッシュチェーン等の改ざん検知方法は未決。
+- **NTP時刻同期の失敗・巻き戻り時の実機の動作が未確定**: [ADR 0039](../adr/0039-robot-two-layer-state-management.md)はNTP同期のみを決めており、同期失敗時・時刻が巻き戻った場合のJob実行(特に`expires_at`判定)への影響は未検討。
+- **Hot→Cold移行で終了済みデータ1件ごとにEventBridge Schedulerを登録する方式の費用対効果が未検証**: [ADR 0036](../adr/0036-event-driven-schedule-and-robot-control.md)・[ADR 0040](../adr/0040-schedule-data-lifecycle.md)の前提。件数が増えた場合にバッチ移行への切り替えが必要かは未検証。
+- **PRD・ADR・Protobuf・GraphQL間の整合性を保証する仕組みがない**: PR #19レビューで、GraphQLの`Schedule.job`に対応するProtobuf RPCの欠落、`ownerUserSub`省略時の意味の相違など複数の不整合が見つかり、本コミットで修正した。個別の不整合よりも、こうした食い違いを機械的に検知する仕組み自体がないことが本質的な課題。`check_docs.py`に契約間の対応チェックを追加するかは未検討。
+
 [既知のギャップに戻る](known-gaps.md)
