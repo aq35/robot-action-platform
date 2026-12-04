@@ -23,7 +23,7 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | Action | ロボットにさせること。移動・発話・表情・動作・待機・条件判定・充電・通知・連携などの種別を想定するが、具体的な種別一覧はまだ決めていない | [ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のStep(`NAVIGATE`/`INTERACT_FACILITY`/`WAIT_CONFIRMATION`)は表現力が不足している。種別を広げる前に、利用者がどこまで自由に組み合わせられるべきかを決める |
 | **Autonomous Behavior** | **ロボット固有の、Routineの有無に関わらず常時有効な判断**(通常の充電判断・障害物回避・複数Routineの競合判定)。利用者がすべてのRoutineを削除してもこの層は機能し続ける | 新しい概念。[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)旧版のBehaviorPolicyとは適用範囲が異なる(BehaviorPolicyはRoutineに付属し、そのRoutine実行中のみ有効) |
 | **BehaviorPolicy(常駐の振る舞い)** | **特定のRoutineに付属する**反射行動(例: そのRoutine実行中に人を検知したら手を振る)。そのRoutineの実行中のみ有効 | [ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)。Autonomous Behaviorとは適用範囲が異なる点を区別する(PR #19レビューで修正) |
-| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限)。Routine・Autonomous Behavior・BehaviorPolicyより優先し、通常の実行制御(中断可否の判定)を経由せず即座に発動する**独立した仕組み**(通常の優先順位リストの一項目として扱わない、PR #19レビューで修正)。バッテリー残量が危険域でも、移動自体が危険な場合は充電場所への移動を試みず、その場での安全停止を選ぶ | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。企業向けのまま使える想定だが要件としての独立性の明記が必要 |
+| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限)。Routine・Autonomous Behavior・BehaviorPolicyより優先し、通常の実行制御(中断可否の判定)を経由せず即座に発動する**独立した仕組み**(通常の優先順位リストの一項目として扱わない、PR #19レビューで修正)。バッテリー残量が危険域でも、移動自体が危険な場合は充電場所への移動を試みず、独立した飛行安全制御が対応を判断する | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。飛行型への適用は同ADRの検証対象とする |
 | Job | 個々の実行単位。進行判定(競合判定含む)は実機のAutonomous Behaviorが担う | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)の「バックエンドが常時一元判定する」前提とは異なる。Job自体(実行単位という形)は再利用できるが、進行判定ロジックの移動先を見直す必要がある |
 | Robot | 実行主体 | [ADR 0038](../adr/0038-robot-pooling-and-failover.md)のまま使えるが、企業向けの「モデル/個体プール化」の前提は見直しが必要 |
 | ExecutionHistory | 実行結果の記録 | 既存の監査・履歴の仕組み([ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)等)を再利用する想定 |
@@ -36,7 +36,8 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | Safety Control | ロボットの動作中は常時 |
 | Autonomous Behavior | Routineの有無に関わらず常時有効 |
 | BehaviorPolicy | 付属するRoutineの実行中のみ |
-| Routine | トリガー成立から実行終了まで |
+| Routine | 保存された定義として保持する |
+| Job | トリガー成立から実行終了まで |
 | Action | 個々の動作の実行中のみ |
 
 ## Conditionの種類(未決、意味を分けて検討する)
@@ -77,12 +78,15 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | 人・障害物の検知 | 実機 |
 | 表情・発話の実行 | 実機 |
 | 行動の競合判定 | 実機 |
-| 遠隔操作の受付・認可 | クラウド |
-| 安全停止 | 実機(ADR 0054のハードウェアウォッチドッグ含む) |
+| 遠隔操作の受付・認可 | クラウドと実機 |
+| 直接接続の受付・認可 | 実機(ADR 0042) |
+| 安全対応 | 実機の独立した飛行安全制御(ADR 0054) |
 | 実行履歴の集約 | クラウド |
 
 これは「クラウドが行動を設定し、実機が自律的に実行する」構成であり、企業向け旧版が前提にしていた「クラウドが常に判定を一元化する」構成の反対にあたる。**[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)の改訂に反映済み**。
 
 Routine/Trigger/Condition/Action/Capability/Autonomous Behavior/Safety Controlの概念は、[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)・[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)・[ADR 0057](../adr/0057-work-plan-template-entity.md)に反映済み。proto/GraphQLスキーマはまだ企業向け旧版のままで、未着手([既知のギャップ](../architecture/known-gaps-schedule-robot.md))。
+
+具体的な状態軸・実行単位の設計案は[ADR 0060](../adr/0060-drone-state-authority.md)・[ADR 0061](../adr/0061-drone-execution-contract.md)を参照する。両ADRはレビュー中であり、API契約を確定しない。
 
 [PRDに戻る](schedule-robot-fleet.md)
