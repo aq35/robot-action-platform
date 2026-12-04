@@ -1,0 +1,32 @@
+name: CI (robot-edge)
+
+on:
+  pull_request:
+    paths:
+      - "robot-edge/**"
+      - ".github/workflows/ci-robot-edge.yml"
+  push:
+    branches: [main]
+    paths:
+      - "robot-edge/**"
+      - ".github/workflows/ci-robot-edge.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: robot-edge
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: robot-edge
+      # ADR 0051はcargo test・cargo clippyのみを決めている。fmtとCargo.lockの固定検証は
+      # レビュー指摘による小さな追加(PRのdescription参照)。
+      - run: cargo fmt --check
+      - run: cargo test --locked
+      - run: cargo clippy --all-targets --locked -- -D warnings
