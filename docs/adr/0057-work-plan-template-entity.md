@@ -19,7 +19,9 @@ review_by: "2027-03-31"
 - **Planという独立したエンティティは作らない。RoutineがAction列・常駐の振る舞いを直接持つ**。旧版のPlanの責務は、Routineに統合する。
 - Routineの作成・更新・一覧取得は、[ADR 0059](0059-schedule-robot-permission-model.md)が定めるpermissionベースの権限で保護する(旧版の`plan:write`・`plan:read`は`routine:write`・`routine:read`等に読み替える、具体的な命名は実装PRで決める)。
 - **同じAction列を複数のRoutineで共有する(旧版のテンプレート再利用)需要は、初期スコープでは想定しない**。個人・家庭向けでは、1つのRoutineは1つの完結した行動である。複数のTrigger(例: 平日は7時、休日は9時)で同じ行動を使い分けたい場合は、Routineを複製して別々のTriggerを設定する運用を想定する。将来、同じAction列を複数のRoutineで共有したい需要が実際に出た時点で、テンプレート機能として再検討する。
-- 実行単位(旧称Job)は、配布時点のRoutineの内容をスナップショットとしてコピーする([ADR 0047](0047-schedule-job-separation-and-multi-channel-advance.md)改訂版の通り)。配布後にRoutineを更新しても、既に生成済みの実行単位の内容は変わらない。
+- **スナップショットのタイミングを明確にする(PR #19レビューで判明した曖昧さの解消)**: 「スナップショット」は2つの異なる時点を指しうるため、区別する。
+  - **Routineの配布(クラウド→実機の同期)時点**: 実機は、クラウドから配布されたRoutine定義をローカルにキャッシュする([ADR 0055](0055-robot-edge-offline-persistence-and-reconcile.md))。これは「行動定義の同期状態」(保存済み/反映待ち/反映済み/反映失敗、[ADR 0047](0047-schedule-job-separation-and-multi-channel-advance.md))が指す同期である。
+  - **実行単位(旧称Job)の生成時点**: Triggerが成立するたびに、実機はその時点でローカルにキャッシュしているRoutine定義から実行単位を生成する(クラウドへの再問い合わせは行わない)。配布後にクラウド側でRoutineが更新されても、実機への再配布が完了するまでは、実機は古いキャッシュのまま実行単位を生成し続ける。これにより、更新の反映タイミングは「行動定義の同期状態」で利用者に示される通りになる。
 
 ## 理由と代替案
 

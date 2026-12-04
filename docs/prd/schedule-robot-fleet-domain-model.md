@@ -21,12 +21,23 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | Trigger | 行動を開始するきっかけ。時間指定(Scheduleはこの一種)・状況検知(帰宅・人検知等)・手動実行のいずれか | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)のScheduleは時間指定の一種としてのみ使う。状況検知・手動実行は新しい概念 |
 | Condition | 行動を実行してよい条件。意味が曖昧になりやすいため、下表の4種に分けて検討する | **既存ADRに対応するものがない。新しい概念** |
 | Action | ロボットにさせること。移動・発話・表情・動作・待機・条件判定・充電・通知・連携などの種別を想定するが、具体的な種別一覧はまだ決めていない | [ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のStep(`NAVIGATE`/`INTERACT_FACILITY`/`WAIT_CONFIRMATION`)は表現力が不足している。種別を広げる前に、利用者がどこまで自由に組み合わせられるべきかを決める |
-| **Autonomous Behavior** | **ロボット自身の判断で行う動作**(障害物回避・通常の充電判断・行動の競合判定)。利用者が作成するRoutineとは別の層 | 新しい概念。[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のBehaviorPolicy(常駐の反射行動)に近いが、充電判断・競合判定まで含める点は見直しが必要 |
-| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限・**バッテリー残量が危険域まで低下した場合の強制充電**)。Routine・Autonomous Behaviorより優先する | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。企業向けのまま使える想定だが要件としての優先順位の明記が必要 |
+| **Autonomous Behavior** | **ロボット固有の、Routineの有無に関わらず常時有効な判断**(通常の充電判断・障害物回避・複数Routineの競合判定)。利用者がすべてのRoutineを削除してもこの層は機能し続ける | 新しい概念。[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)旧版のBehaviorPolicyとは適用範囲が異なる(BehaviorPolicyはRoutineに付属し、そのRoutine実行中のみ有効) |
+| **BehaviorPolicy(常駐の振る舞い)** | **特定のRoutineに付属する**反射行動(例: そのRoutine実行中に人を検知したら手を振る)。そのRoutineの実行中のみ有効 | [ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)。Autonomous Behaviorとは適用範囲が異なる点を区別する(PR #19レビューで修正) |
+| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限)。Routine・Autonomous Behavior・BehaviorPolicyより優先し、通常の実行制御(中断可否の判定)を経由せず即座に発動する**独立した仕組み**(通常の優先順位リストの一項目として扱わない、PR #19レビューで修正)。バッテリー残量が危険域でも、移動自体が危険な場合は充電場所への移動を試みず、その場での安全停止を選ぶ | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。企業向けのまま使える想定だが要件としての独立性の明記が必要 |
 | Job | 個々の実行単位。進行判定(競合判定含む)は実機のAutonomous Behaviorが担う | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)の「バックエンドが常時一元判定する」前提とは異なる。Job自体(実行単位という形)は再利用できるが、進行判定ロジックの移動先を見直す必要がある |
 | Robot | 実行主体 | [ADR 0038](../adr/0038-robot-pooling-and-failover.md)のまま使えるが、企業向けの「モデル/個体プール化」の前提は見直しが必要 |
 | ExecutionHistory | 実行結果の記録 | 既存の監査・履歴の仕組み([ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)等)を再利用する想定 |
 | Capability(能力) | ロボットの機種が実行できるAction種別の一覧。利用者が実行不能なActionを含む行動を作成できないようにする | **既存ADRに対応するものがない。新しい概念**。初期は機種1種類のみのため、汎用的な能力管理基盤までは作らない。将来機種が増えた場合の拡張点として概念だけ記録する |
+
+### 各概念の有効期間(決定、PR #19レビューで追加)
+
+| 概念 | 有効期間 |
+| --- | --- |
+| Safety Control | ロボットの動作中は常時 |
+| Autonomous Behavior | Routineの有無に関わらず常時有効 |
+| BehaviorPolicy | 付属するRoutineの実行中のみ |
+| Routine | トリガー成立から実行終了まで |
+| Action | 個々の動作の実行中のみ |
 
 ## Conditionの種類(未決、意味を分けて検討する)
 
@@ -54,9 +65,9 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 
 [業務シナリオ](schedule-robot-fleet-scenarios.md)の「行動を作成する体験」で追加した、保存前にその場で実行して確認する機能。専用の実行基盤を新設せず、既存のJobに「お試し実行」という実行目的を持たせる程度で対応できる可能性がある。ただし、お試し実行中も[Safety Control](#中心となる概念)と同じ安全制御を適用する。保存済みの行動が実行中の場合にお試し実行を開始できるか、アプリを閉じた場合・通信が切れた場合にどこまで継続するかは未決。
 
-## クラウドと実機の責務分離(要見直し、2026-12-04時点の方向性)
+## クラウドと実機の責務分離(決定、[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)に反映済み)
 
-企業向けの設計([ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md))は、オンライン中のステップ進行判定を常にバックエンドで確定させる「クラウドがロボットを動かす」構成だった。個人向けでは、通信断のたびに機能が制限されると生活用途として使いにくいため、方向性を変える。
+企業向けの旧設計は、オンライン中のステップ進行判定を常にバックエンドで確定させる「クラウドがロボットを動かす」構成だった。個人向けでは、通信断のたびに機能が制限されると生活用途として使いにくいため、方向性を変える。
 
 | 機能 | 主な実行場所の方針 |
 | --- | --- |
@@ -70,8 +81,8 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | 安全停止 | 実機(ADR 0054のハードウェアウォッチドッグ含む) |
 | 実行履歴の集約 | クラウド |
 
-これは「クラウドが行動を設定し、実機が自律的に実行する」構成であり、[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)が前提にしていた「クラウドが常に判定を一元化する」構成の反対にあたる。**ADR 0047自体の見直しが必要だが、本PRDの時点ではまだ着手していない**(ADR本文はまだ企業向けのまま)。
+これは「クラウドが行動を設定し、実機が自律的に実行する」構成であり、企業向け旧版が前提にしていた「クラウドが常に判定を一元化する」構成の反対にあたる。**[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)の改訂に反映済み**。
 
-この文書の内容はまだ確定していない。[業務シナリオ](schedule-robot-fleet-scenarios.md)の「ある一日」から見える、行動の競合・実行条件・ロボットのライフサイクル・家庭内のプライバシーを先に整理してから、ADR化を検討する。
+Routine/Trigger/Condition/Action/Capability/Autonomous Behavior/Safety Controlの概念は、[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)・[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)・[ADR 0057](../adr/0057-work-plan-template-entity.md)に反映済み。proto/GraphQLスキーマはまだ企業向け旧版のままで、未着手([既知のギャップ](../architecture/known-gaps-schedule-robot.md))。
 
 [PRDに戻る](schedule-robot-fleet.md)
