@@ -86,5 +86,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0057](0057-work-plan-template-entity.md) | Plan(作業計画)はRoutineに統合し、独立したエンティティにしない(個人向けに改訂) | 独立のPlanエンティティを廃止し、RoutineがAction列を直接持つ。テンプレート再利用は初期スコープで想定しない | 提案 | — |
 | [0058](0058-site-floor-location-master-data.md) | 拠点(Site/Floor/Location)マスタデータを新設する | destination_id/facility_idの登録元を定義。3階層でテナント境界内に限定 | 提案 | — |
 | [0059](0059-schedule-robot-permission-model.md) | 本ドメインの権限はpermissionベースとし、ロール名を固定しない | ADR 0011の既存の仕組みを再利用。業務シナリオの5役割はpermissionの組み合わせ例として扱う | 提案 | — |
+| [0060](0060-drone-state-authority.md) | 機体状態の独立軸と観測の正本 | 飛行・行動・安全許可・通信等を区別し、状態の鮮度と実行許可を分離 | 提案 | — |
+| [0061](0061-drone-execution-contract.md) | 実機主体の命令受付と実行単位 | 命令・発火機会・Job・Action試行の重複排除と復旧契約 | 提案 | — |
 
 ADR を追加したら、この表に1行足す。

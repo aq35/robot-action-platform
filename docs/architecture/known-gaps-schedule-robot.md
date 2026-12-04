@@ -25,7 +25,7 @@
 - **故障種別ごとの安全な飛行対応が未検証(承認保留)**: 「背面着地」を既定動作とする根拠(利用者の発言)は誤解釈と判明し撤回した。姿勢制御系・電力系・通信系・センサー異常それぞれに対する安全な対応(降下・ホバリング・着陸等)は個別の検証が必要で未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
 - **利用者自身の背中・肩への装着・携帯方式が未検討**: 停止・固定された状態での運搬方法として、背面パネルの意匠との両立方法を含めて未検討([docs/prd/schedule-robot-fleet-concept-art.md](../prd/schedule-robot-fleet-concept-art.md))。
 - **独立した飛行制御層とLinux側(Routine実行)の具体的な境界・ハードウェア構成が未確定**: 継続信号の送信元・ハードウェアウォッチドッグの監視対象の実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
-- **飛行状態(離陸中・飛行中・ホバリング中・着陸中・着陸済み)の状態遷移モデルが未定義**: Job/Routineの実行状態とは別に管理する方針のみ決定、具体的な状態遷移は未検討([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **飛行状態(離陸中・飛行中・ホバリング中・着陸中・着陸済み)の状態遷移モデルが未定義**: Job/Routineの実行状態とは別に管理する方針のみ決定、[ADR 0060案](../adr/0060-drone-state-authority.md)で状態軸・観測契約を提案中。具体的な飛行安全の遷移条件は未検証([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
 - **[ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)に残る地上走行型前提の記述(前進・後退・旋回・即時停止等)が未改訂**: 飛行制御層との責務分離に合わせた書き替えが必要([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
 - **ハードウェアの実現可能性(機体サイズ・重量・飛行時間・静音性・プロペラ接触防止・室内位置認識・充電方式・搭載コンピューターの消費電力)が未検証**: 数値・具体方式は未決定、実機検証の具体的な合格基準・家庭内利用への移行条件は未確定。[受け入れ条件案](../prd/schedule-robot-fleet-acceptance.md)で検証段階を区別する。
 - **スマホ-ドローン間のクラウドAPI経由・直接接続の具体設計が未確定(MUST)**: [ADR 0031](../adr/0031-edge-auth-and-internal-service-auth.md)・[ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)・[ADR 0046](../adr/0046-robot-device-credential-lifecycle.md)・[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)・[ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)・[ADR 0055](../adr/0055-robot-edge-offline-persistence-and-reconcile.md)の関連設計を整合させる必要がある。ADR 0042は方針改訂済み。[受け入れ条件案](../prd/schedule-robot-fleet-acceptance.md)に両経路を記載済み。BLE/Wi-Fiの役割分担、共通Command Gateway/Executorの設計、経路をまたいだ重複命令防止、オフライン時の認可・失効方式が未決。
@@ -41,5 +41,7 @@
 - **テナントごとのロール編集UIの要否が未確定**: [ADR 0011](../adr/0011-authorization-permission-based.md)のPBAC的なCasbinポリシーをそのまま使うか、管理画面での編集を提供するかは未決([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
 - **本線変更(個人・家庭向け、2026-12-04)に伴う未着手事項**: 既存ADR(0036〜0059)のうち「要見直し」と分類したもの([関連ADR](../prd/schedule-robot-fleet-related-adrs.md)の整理表)は、まだADR本文を更新していない。Scheduleのトリガー種別拡張(時間指定以外への対応)が最も影響が大きい。
 - **同一家庭内の複数台ロボット間の連携方式が未確定**: 具体的な通信方式([ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)のノード間IPCの延長か、クラウド経由か)は未検討。
+
+- **実行契約・状態管理の反証が未実施**: [ADR 0060案](../adr/0060-drone-state-authority.md)・[ADR 0061案](../adr/0061-drone-execution-contract.md)をレビューし、[模擬実機検証計画](drone-execution-verification.md)を後続PRで実装・実行する。旧ADRの整合化・APIの更新は別作業。実機飛行安全の承認保留は解除しない。
 
 [既知のギャップに戻る](known-gaps.md)
