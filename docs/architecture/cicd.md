@@ -40,6 +40,7 @@ AWS 上のリリース競合と旧新互換性は [ADR 0027](../adr/0027-compati
 | [ci-user-integration.yml](../../.github/workflows/ci-user-integration.yml) | user-service か `pkg/` の変更 | Postgres を使うプロフィール認可テスト |
 | [ci-infra.yml](../../.github/workflows/ci-infra.yml) | `infra/` と、テストが読むファイル（README など）の変更 | 型検査、ADR のテスト、cdk-nag のラチェット、合成 |
 | [ci-docs.yml](../../.github/workflows/ci-docs.yml) | すべての PR | 文書の規則、コードが指す文書と ADR、`covers`、生成物が最新か |
+| [ci-robot-edge.yml](../../.github/workflows/ci-robot-edge.yml) | `robot-edge/` の変更 | `cargo test`・`cargo clippy`（[ADR 0051](../adr/0051-robot-edge-scope-and-repo-placement.md)）。ECR へは push しない |
 
 各テストが確かめる文書の主張は [文書を確かめるテスト](fitness-functions.md) を参照する。
 

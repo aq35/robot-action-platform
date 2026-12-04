@@ -16,3 +16,6 @@ examples/*/*.log
 
 # Python
 __pycache__/
+
+# Rust (robot-edge/)
+robot-edge/target/
