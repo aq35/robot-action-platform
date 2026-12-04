@@ -68,7 +68,7 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0039](0039-robot-two-layer-state-management.md) | ロボット状態の2層管理 | リアルタイム層(IoT Core Device Shadow、コスト未検証)と予約台帳ステータスの分離 | 提案 | — |
 | [0040](0040-schedule-data-lifecycle.md) | スケジュールデータのHot/Cold/Archiveライフサイクル | 24時間でHot→Cold、一定期間後にArchive(S3)へ。スナップショット同梱 | 提案 | — |
 | [0041](0041-robot-live-video-viewing.md) | ロボット映像のリアルタイム視聴 | WebRTC第一候補、視聴者がいない間は配信停止。方式は実装PRで比較 | 提案 | — |
-| [0042](0042-robot-remote-command-authorization-gateway.md) | ロボット遠隔命令の認可ゲートウェイ | `pkg/authz`を再利用し、直接接続を禁止。サービス間認証はADR 0031に従う | 提案 | — |
+| [0042](0042-robot-remote-command-authorization-gateway.md) | ロボットへの命令は複数経路(クラウド/直接接続)に対応する(全面改訂) | 直接接続の禁止を撤回。共通Command Gateway/Executorと独立した飛行安全制御をどの経路からも迂回させない | 提案 | — |
 | [0043](0043-business-alert-and-system-error-separation.md) | 業務アラートとシステムエラーの記録先分離 | 4分類(BIZ/SYS)でDB通知とログを分ける。IDはADR 0016/0023を再利用(新設しない) | 提案 | — |
 | [0044](0044-testability-clock-and-io-ports.md) | テスト容易性: Clock/AWS/実機I/Oのポート分離 | 時間とAWS呼び出しをポート越しに抽象化し、評価の大半をローカルgo testで完結させる | 提案 | — |
 | [0045](0045-schedule-robot-tenant-offboarding-and-retention.md) | テナント退会時のスケジュール・ロボット台帳の削除・保持方針 | 即時の通信遮断、猶予期間後の個人情報削除、監査データは匿名化して法定保存期間保持 | 提案 | — |
@@ -78,10 +78,10 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0049](0049-robot-face-asset-prefetch-and-state-sync.md) | ロボットの顔アセット事前配布と軽量な状態同期 | 顔は映像でなく状態コードのみ同期。アセットはS3+CloudFrontで事前配布。レンダリング方式は本リポジトリの対象外 | 提案 | — |
 | [0050](0050-job-steps-and-behavior-policies.md) | RoutineはActionの配列と、自律的な振る舞いの2層で構成する(個人向けに改訂) | Step→Action、BehaviorPolicy→常駐の振る舞いに読み替え。充電判断・競合判定もAutonomous Behaviorに含めた | 提案 | — |
 | [0051](0051-robot-edge-scope-and-repo-placement.md) | ロボットエッジ(Rust/ラズパイ)をこのリポジトリで扱う方針 | 新規`robot-edge/`(Cargo workspace)を追加。ADR0003の1サービス=1パイプラインの対象外とし、配布はADR0048のOTAを再利用 | 提案 | — |
-| [0052](0052-robot-edge-cargo-workspace-and-nodes.md) | Cargo workspace構成とノード分割 | 共通型クレート+役割ごとのバイナリ(motor-control/safety-monitor/cloud-sync/scheduler)。ノード間IPCはまずUnixソケット、Zenoh等は将来候補 | 提案 | — |
+| [0052](0052-robot-edge-cargo-workspace-and-nodes.md) | Cargo workspace構成とノード分割(飛行型・複数経路対応に更新) | 共通型クレート+役割ごとのバイナリ(flight-intent/safety-monitor/comm-adapter/scheduler)。ノード間IPCはまずUnixソケット、Zenoh等は将来候補 | 提案 | — |
 | [0053](0053-robot-edge-shared-types-from-proto.md) | エッジ側の型定義は`schedulerobot.proto`を単一の正本にする | Rust側は`prost`で同じprotoから生成し、独自に型を再定義しない。GraphQLはエッジが参照しない | 提案 | — |
-| [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | フェイルセーフ・デッドマンスイッチの発火条件 | ローカルノードの応答なしでのみ緊急停止。クラウドとの通信断単体では発火させない(ADR0047のオフライン継続と区別) | 提案 | — |
-| [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のローカル永続化と実行履歴の同期(個人向けに改訂) | クラウド側CAS判定への事後同期を廃止。Routineの進行状態はローカルが正本、ExecutionHistoryのみクラウドへ同期 | 提案 | — |
+| [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | 飛行安全フェイルセーフは独立した飛行制御層が担う(全面改訂、承認保留) | モーター停止を既定動作にしない。「背面着地」は誤解釈のため撤回、故障種別ごとの安全対応は未検証のまま | 提案 | — |
+| [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のローカル永続化と実行履歴の同期(個人向け・複数経路対応に改訂) | クラウド側CAS判定への事後同期を廃止。Routineの進行状態はローカルが正本、ExecutionHistoryのみクラウドへ同期。直接接続経由の操作も同じ仕組みに乗せる | 提案 | — |
 | [0056](0056-cloud-authority-vs-physical-execution-state.md) | クラウドの正本・実機の物理的実行・確認済み状態を区別する | PR#19レビューで判明した矛盾への対応。不可逆なStepはCAS不一致でも無条件上書きせず人間の確認を求める。FAILEDは物理停止の証明ではない | 提案 | — |
 | [0057](0057-work-plan-template-entity.md) | Plan(作業計画)はRoutineに統合し、独立したエンティティにしない(個人向けに改訂) | 独立のPlanエンティティを廃止し、RoutineがAction列を直接持つ。テンプレート再利用は初期スコープで想定しない | 提案 | — |
 | [0058](0058-site-floor-location-master-data.md) | 拠点(Site/Floor/Location)マスタデータを新設する | destination_id/facility_idの登録元を定義。3階層でテナント境界内に限定 | 提案 | — |

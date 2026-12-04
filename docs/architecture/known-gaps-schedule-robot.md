@@ -22,9 +22,14 @@
 
 - **Stepの可逆性属性(`reversible`/`irreversible`)の具体的なスキーマが未確定**: フィールド名・デフォルト値・判定基準は実装PRで決める([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
 - **代替機割り当て前の「物理的停止の確認」操作が未確定**: テナント管理者が現場確認を記録する具体的なUI・権限は未決([ADR 0038](../adr/0038-robot-pooling-and-failover.md)・[ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
-- **緊急着地シーケンス(背面での着地)の具体的な実装が未確定**: 降下速度・姿勢制御・直下の安全確認方法は機体のハードウェア設計に依存し未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
-- **背面パネル(意匠面と緊急着地の接地面を兼ねる)の耐久仕様が未確定**: 装飾(塗装・発光素子等)が着地時の衝撃・摩耗に耐えられる具体的な素材・構造は未検討([docs/prd/schedule-robot-fleet-concept-art.md](../prd/schedule-robot-fleet-concept-art.md))。
-- **飛行制御ファームウェア(低レイヤー)とハードウェアウォッチドッグの回路構成が未確定**: 継続信号の送信元・タイマーの具体的な実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **故障種別ごとの安全な飛行対応が未検証(承認保留)**: 「背面着地」を既定動作とする根拠(利用者の発言)は誤解釈と判明し撤回した。姿勢制御系・電力系・通信系・センサー異常それぞれに対する安全な対応(降下・ホバリング・着陸等)は個別の検証が必要で未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **利用者自身の背中・肩への装着・携帯方式が未検討**: 停止・固定された状態での運搬方法として、背面パネルの意匠との両立方法を含めて未検討([docs/prd/schedule-robot-fleet-concept-art.md](../prd/schedule-robot-fleet-concept-art.md))。
+- **独立した飛行制御層とLinux側(Routine実行)の具体的な境界・ハードウェア構成が未確定**: 継続信号の送信元・ハードウェアウォッチドッグの監視対象の実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **飛行状態(離陸中・飛行中・ホバリング中・着陸中・着陸済み)の状態遷移モデルが未定義**: Job/Routineの実行状態とは別に管理する方針のみ決定、具体的な状態遷移は未検討([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **[ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)に残る地上走行型前提の記述(前進・後退・旋回・即時停止等)が未改訂**: 飛行制御層との責務分離に合わせた書き替えが必要([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **ドローン向けの初期ストーリー(待機・充電→離陸→飛行→帰還・着陸→異常対応→点検復旧)が未作成**: 現行シナリオは地上走行型の生活密着ストーリーのまま([docs/prd/schedule-robot-fleet-scenarios.md](../prd/schedule-robot-fleet-scenarios.md))。
+- **ハードウェアの実現可能性(機体サイズ・重量・飛行時間・静音性・プロペラ接触防止・室内位置認識・充電方式・搭載コンピューターの消費電力)が未検証**: 数値・具体方式は未決定、実機検証の合格条件・家庭内利用への移行条件も未定義。
+- **スマホ-ドローン間のクラウドAPI経由・直接接続の両対応(MUST)が未設計**: [ADR 0031](../adr/0031-edge-auth-and-internal-service-auth.md)・[ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)・[ADR 0046](../adr/0046-robot-device-credential-lifecycle.md)・[ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)・[ADR 0052](../adr/0052-robot-edge-cargo-workspace-and-nodes.md)・[ADR 0055](../adr/0055-robot-edge-offline-persistence-and-reconcile.md)の改訂が必要(未着手)。BLE/Wi-Fiの役割分担、共通Command Gateway/Executorの設計、経路をまたいだ重複命令防止、オフライン時の認可・失効方式が未決。
 - **監査ログの改ざん耐性が未確定**: PRDのSC-03は「改ざん不能な形で追跡できる」ことを要求するが、[ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)は構造化ログの記録までしか決めていない。追記専用の保存先・ハッシュチェーン等の改ざん検知方法は未決。
 - **NTP時刻同期の失敗・巻き戻り時の実機の動作が未確定**: [ADR 0039](../adr/0039-robot-two-layer-state-management.md)はNTP同期のみを決めており、同期失敗時・時刻が巻き戻った場合のJob実行(特に`expires_at`判定)への影響は未検討。
 - **Hot→Cold移行で終了済みデータ1件ごとにEventBridge Schedulerを登録する方式の費用対効果が未検証**: [ADR 0036](../adr/0036-event-driven-schedule-and-robot-control.md)・[ADR 0040](../adr/0040-schedule-data-lifecycle.md)の前提。件数が増えた場合にバッチ移行への切り替えが必要かは未検証。
