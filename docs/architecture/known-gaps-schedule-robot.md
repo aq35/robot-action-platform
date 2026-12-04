@@ -35,7 +35,8 @@
 - **Hot→Cold移行で終了済みデータ1件ごとにEventBridge Schedulerを登録する方式の費用対効果が未検証**: [ADR 0036](../adr/0036-event-driven-schedule-and-robot-control.md)・[ADR 0040](../adr/0040-schedule-data-lifecycle.md)の前提。件数が増えた場合にバッチ移行への切り替えが必要かは未検証。
 - **PRD・ADR・Protobuf・GraphQL間の整合性を保証する仕組みがない**: PR #19レビューで、GraphQLの`Schedule.job`に対応するProtobuf RPCの欠落、`ownerUserSub`省略時の意味の相違など複数の不整合が見つかり、本コミットで修正した。個別の不整合よりも、こうした食い違いを機械的に検知する仕組み自体がないことが本質的な課題。`check_docs.py`に契約間の対応チェックを追加するかは未検討。
 - **Routineのバージョニング・スナップショット方式の具体的な実装が未確定**: 実行単位へのコピー方法(全量コピーか差分か)、Routineのテーブル設計は未決([ADR 0057](../adr/0057-work-plan-template-entity.md)改訂版)。
-- **proto/GraphQLスキーマが、改訂済みのADR 0047・0050・0055・0057(個人・家庭向け)にまだ追従していない**: `schedulerobot.proto`・`schedulerobot.graphql`は企業向け旧版(Schedule/Job中心、バックエンドCAS判定、Planエンティティ)のまま。Routine/Trigger/Condition/Action/行動定義の同期状態への書き替えが必要。
+- **proto/GraphQLスキーマが、改訂済みのADR 0042・0047・0050・0052・0054・0055・0057(個人・家庭向け・飛行型・複数経路対応)にまだ追従していない**: `schedulerobot.proto`・`schedulerobot.graphql`は企業向け旧版(Schedule/Job中心、バックエンドCAS判定、Planエンティティ、クラウド単一経路)のまま。両ファイルの先頭にSTALE DRAFTの注記を追加済み。Routine/Trigger/Condition/Action/行動定義の同期状態/複数経路対応への書き替えが必要。
+- **`schedulerobot.proto`にenum値名の衝突がある(未修正)**: `ScheduleStatus`と`JobStatus`の両方に`RUNNING`/`COMPLETED`/`FAILED`/`CANCELED`を定義しており、protoの仕様上(enum値はファイル内でユニークである必要がある)コンパイルできない。スキーマ全体を書き替える際に解消する。`check_docs.py`はテキストベースの解析のみでprotocを実行しないため、CIはこの問題を検知しない。
 - **場所マスタ(Location)の将来の階層拡張が未確定**: 複数フロア・複数拠点が必要になった場合の拡張方法は未検証([ADR 0058](../adr/0058-site-floor-location-master-data.md)改訂版)。
 - **`robot:maintain`・`robot:replace`permissionに対応するGraphQL操作がまだ未定義**: 保守担当者による`MAINTENANCE`→`AVAILABLE`復帰や、業務管理者による代替機確定([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)の物理停止確認を含む)のAPIは、本コミットではスキーマに追加していない([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。
 - **テナントごとのロール編集UIの要否が未確定**: [ADR 0011](../adr/0011-authorization-permission-based.md)のPBAC的なCasbinポリシーをそのまま使うか、管理画面での編集を提供するかは未決([ADR 0059](../adr/0059-schedule-robot-permission-model.md))。

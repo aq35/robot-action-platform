@@ -1,4 +1,12 @@
 """
+STALE DRAFT (2026-12-04): this file predates the personal/home pivot and the
+flying-drone pivot. It still reflects the enterprise ground-robot model
+(Schedule/Job-centric, backend-centralized CAS, a separate Plan entity,
+cloud-only connectivity) that ADR 0042/0047/0050/0052/0054/0055/0057 have
+since superseded. Do not treat this schema as the current API contract —
+see docs/architecture/known-gaps-schedule-robot.md. It has not been
+rewritten yet; that is tracked as separate follow-up work.
+
 Draft client-facing (smartphone app / admin screen) GraphQL contract for
 the schedule/robot-fleet domain. See docs/adr/0047 ("スマホ・管理画面:
 GraphQL API経由"). This is a draft only: docs/adr/0032 (admin-bff を
