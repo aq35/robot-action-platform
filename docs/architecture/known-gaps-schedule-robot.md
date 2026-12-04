@@ -22,7 +22,8 @@
 
 - **Stepの可逆性属性(`reversible`/`irreversible`)の具体的なスキーマが未確定**: フィールド名・デフォルト値・判定基準は実装PRで決める([ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
 - **代替機割り当て前の「物理的停止の確認」操作が未確定**: テナント管理者が現場確認を記録する具体的なUI・権限は未決([ADR 0038](../adr/0038-robot-pooling-and-failover.md)・[ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md))。
-- **ハードウェアウォッチドッグの回路構成が未確定**: 継続信号の送信元・タイマーの具体的な実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **緊急着地シーケンス(背面での着地)の具体的な実装が未確定**: 降下速度・姿勢制御・直下の安全確認方法は機体のハードウェア設計に依存し未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
+- **飛行制御ファームウェア(低レイヤー)とハードウェアウォッチドッグの回路構成が未確定**: 継続信号の送信元・タイマーの具体的な実装は未決([ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md))。
 - **監査ログの改ざん耐性が未確定**: PRDのSC-03は「改ざん不能な形で追跡できる」ことを要求するが、[ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)は構造化ログの記録までしか決めていない。追記専用の保存先・ハッシュチェーン等の改ざん検知方法は未決。
 - **NTP時刻同期の失敗・巻き戻り時の実機の動作が未確定**: [ADR 0039](../adr/0039-robot-two-layer-state-management.md)はNTP同期のみを決めており、同期失敗時・時刻が巻き戻った場合のJob実行(特に`expires_at`判定)への影響は未検討。
 - **Hot→Cold移行で終了済みデータ1件ごとにEventBridge Schedulerを登録する方式の費用対効果が未検証**: [ADR 0036](../adr/0036-event-driven-schedule-and-robot-control.md)・[ADR 0040](../adr/0040-schedule-data-lifecycle.md)の前提。件数が増えた場合にバッチ移行への切り替えが必要かは未検証。
