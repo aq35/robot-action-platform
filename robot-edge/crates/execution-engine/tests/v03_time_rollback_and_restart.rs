@@ -30,7 +30,8 @@ fn clock_rollback_then_replaying_the_same_instant_does_not_double_fire() {
         clock,
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(100)),
-    );
+    )
+    .unwrap();
     engine
         .apply_routine_version(routine_with_schedule(100))
         .unwrap();
@@ -68,7 +69,8 @@ fn restart_with_real_persistence_does_not_double_fire() {
             clock,
             FileStore::new(&path),
             SimFlightControl::new(Script::SucceedAfter(100)),
-        );
+        )
+        .unwrap();
         engine
             .apply_routine_version(routine_with_schedule(100))
             .unwrap();
@@ -83,17 +85,34 @@ fn restart_with_real_persistence_does_not_double_fire() {
             clock,
             FileStore::new(&path),
             SimFlightControl::new(Script::SucceedAfter(100)),
-        );
+        )
+        .unwrap();
         assert_eq!(
             engine.jobs_count(),
             1,
             "再起動後、永続化から以前のJobと消費済みOccurrenceが復元される"
+        );
+        // 再起動直後は、模擬飛行制御(実機)側が新しい世代のため、過去のJobをそのまま
+        // Running(通常進行)として扱ってはならない(P1-3)。
+        let job_id = match engine.slot().clone() {
+            execution_engine::Slot::Occupied { job_id } => job_id,
+            execution_engine::Slot::Idle => panic!("復元されたJobが実行枠を占有しているはず"),
+        };
+        assert_eq!(
+            engine.job(&job_id).unwrap().status,
+            execution_engine::JobStatus::RecoveryRequired,
+            "再起動直後のRunning Jobは、物理状態を再確認するまでRecoveryRequiredとして扱う"
         );
         engine.tick().unwrap();
         assert_eq!(
             engine.jobs_count(),
             1,
             "再起動後に同じ発火機会で2件目のJobを生成してはならない"
+        );
+        assert_eq!(
+            engine.flight_control().poll_call_count,
+            0,
+            "RecoveryRequiredのJobを、新しい模擬飛行制御のhandleでそのままポーリングしてはならない"
         );
     }
 
@@ -107,7 +126,8 @@ fn unknown_clock_blocks_new_automatic_execution() {
         clock,
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(100)),
-    );
+    )
+    .unwrap();
     // scheduled_forを0にする: 「不明な時刻をtick=0などの具体的な値として代用する」という
     // 誤った実装であっても発火してしまう(0 >= 0は常に真)ように、意図的に区別力のある値を選ぶ。
     engine
@@ -123,8 +143,52 @@ fn unknown_clock_blocks_new_automatic_execution() {
         "時刻不明の間は新規の自動実行を開始してはならない(不明を0等の具体値に代用してはならない)"
     );
 
-    // 時刻の正本が復旧すれば、通常どおり発火する。
+    // 時刻の正本が復旧した時点(60)では、発火予定(0)は既に過去になっている。
+    // 「気づかなかった間に過ぎた予定」を後から追いかけて発火させてはならない(TR-03)。
     engine.clock().advance_to(60);
     engine.tick().unwrap();
-    assert_eq!(engine.jobs_count(), 1, "時刻復旧後は正常に発火する");
+    assert_eq!(
+        engine.jobs_count(),
+        0,
+        "時刻不明の間に過ぎてしまった発火予定を、復旧後に追いかけて発火させてはならない(TR-03)"
+    );
+    let skipped = engine.skipped_occurrences();
+    assert_eq!(skipped.len(), 1);
+    assert_eq!(skipped[0].routine_id, "r1");
+    assert_eq!(skipped[0].scheduled_for, 0);
+    assert_eq!(
+        skipped[0].reason,
+        execution_engine::SkippedReason::Missed,
+        "見送った理由が記録される"
+    );
+}
+
+#[test]
+fn on_time_firing_still_works_after_recovering_from_unknown_clock() {
+    // TR-03の「過去を追いかけない」規則が、正常な定刻発火そのものを壊していないことを確認する。
+    let clock = VirtualClock::new(0);
+    let mut engine = ExecutionEngine::new(
+        clock,
+        MemoryStore,
+        SimFlightControl::new(Script::SucceedAfter(100)),
+    )
+    .unwrap();
+    // 発火予定(60)は、時刻が不明だった期間よりも後に来る。
+    engine
+        .apply_routine_version(routine_with_schedule(60))
+        .unwrap();
+
+    engine.clock().set(ClockReading::Unknown);
+    engine.tick().unwrap();
+    assert_eq!(engine.jobs_count(), 0);
+
+    // 時刻が復旧し、ちょうど発火予定の瞬間に一致する。
+    engine.clock().advance_to(60);
+    engine.tick().unwrap();
+    assert_eq!(
+        engine.jobs_count(),
+        1,
+        "発火予定とちょうど一致する場合は正常に発火する"
+    );
+    assert!(engine.skipped_occurrences().is_empty());
 }

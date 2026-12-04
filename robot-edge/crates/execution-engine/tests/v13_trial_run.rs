@@ -5,8 +5,8 @@
 mod support;
 
 use execution_engine::{
-    CommandOutcome, ExecutionEngine, MemoryStore, Priority, RejectReason, RequestKind,
-    RoutineDefinition, SubmitCommand, VirtualClock,
+    CommandOutcome, ExecutionEngine, MemoryStore, RejectReason, RequestKind, RoutineDefinition,
+    SubmitCommand, VirtualClock,
 };
 use support::{navigate, Script, SimFlightControl};
 
@@ -17,7 +17,8 @@ fn build_engine() -> Engine {
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(1)),
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -40,7 +41,6 @@ fn trial_run_executes_ad_hoc_actions_without_mutating_the_saved_routine() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-trial-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteTrial {
                 actions: vec![navigate("balcony")],
             },
@@ -88,7 +88,8 @@ fn trial_run_obeys_the_same_execution_slot_competition_as_a_normal_run() {
             VirtualClock::new(0),
             MemoryStore,
             SimFlightControl::new(Script::SucceedAfter(100)),
-        );
+        )
+        .unwrap();
         e.authorize_principal("owner-1", 1);
         e.apply_routine_version(RoutineDefinition {
             routine_id: "r1".into(),
@@ -105,7 +106,6 @@ fn trial_run_obeys_the_same_execution_slot_competition_as_a_normal_run() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-occupy".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -119,7 +119,6 @@ fn trial_run_obeys_the_same_execution_slot_competition_as_a_normal_run() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-trial-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteTrial {
                 actions: vec![navigate("balcony")],
             },
@@ -145,7 +144,6 @@ fn trial_run_still_requires_authorization() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-trial-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteTrial {
                 actions: vec![navigate("balcony")],
             },
@@ -157,5 +155,88 @@ fn trial_run_still_requires_authorization() {
             reason: RejectReason::NotAuthorized
         },
         "お試し実行であっても認可されていない主体の要求は拒否する"
+    );
+}
+
+#[test]
+fn empty_trial_is_rejected_before_any_external_request() {
+    // P1-6: 空の行動列はJob開始(begin_action呼び出し)の前に明示的に拒否する。
+    // 以前はactions[0]を無条件参照していたため、ここでpanicしていた。
+    let mut engine = build_engine();
+
+    let outcome = engine
+        .submit(SubmitCommand {
+            principal: "owner-1".into(),
+            ownership_generation: 1,
+            command_id: "cmd-empty".into(),
+            kind: RequestKind::ExecuteTrial { actions: vec![] },
+        })
+        .unwrap();
+    assert_eq!(
+        outcome,
+        CommandOutcome::Rejected {
+            reason: RejectReason::EmptyActionList
+        }
+    );
+    assert_eq!(engine.jobs_count(), 0);
+    assert!(
+        engine.flight_control().begin_calls.is_empty(),
+        "空の行動列では外部(飛行制御)へ一切要求してはならない"
+    );
+}
+
+#[test]
+fn empty_trial_with_higher_priority_does_not_interrupt_the_running_job() {
+    // 空の行動列の拒否は、実行枠の占有状態を見る前に行う。高優先度の空要求のために
+    // 既存Jobを中断してしまい、その後空の新Jobでpanicする、という経路を防ぐ。
+    let mut engine = ExecutionEngine::new(
+        VirtualClock::new(0),
+        MemoryStore,
+        SimFlightControl::new(Script::SucceedAfter(100)),
+    )
+    .unwrap();
+    engine.authorize_principal("owner-1", 1);
+    engine
+        .apply_routine_version(RoutineDefinition {
+            routine_id: "r1".into(),
+            version: 1,
+            actions: vec![navigate("kitchen")],
+            disabled: false,
+            scheduled_for: None,
+        })
+        .unwrap();
+    let occupying = engine
+        .submit(SubmitCommand {
+            principal: "owner-1".into(),
+            ownership_generation: 1,
+            command_id: "cmd-occupy".into(),
+            kind: RequestKind::ExecuteRoutine {
+                routine_id: "r1".into(),
+            },
+        })
+        .unwrap();
+    let running_job_id = match occupying {
+        CommandOutcome::Started { job_id } => job_id,
+        other => panic!("受理されるはず: {other:?}"),
+    };
+
+    let empty_trial = engine
+        .submit(SubmitCommand {
+            principal: "owner-1".into(),
+            ownership_generation: 1,
+            command_id: "cmd-empty".into(),
+            kind: RequestKind::ExecuteTrial { actions: vec![] },
+        })
+        .unwrap();
+    assert_eq!(
+        empty_trial,
+        CommandOutcome::Rejected {
+            reason: RejectReason::EmptyActionList
+        }
+    );
+    assert_eq!(
+        engine.job(&running_job_id).unwrap().status,
+        execution_engine::JobStatus::Running,
+        "空の要求のために既存の実行を中断してはならない"
     );
 }

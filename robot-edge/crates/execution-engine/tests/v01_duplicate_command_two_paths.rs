@@ -9,8 +9,7 @@
 mod support;
 
 use execution_engine::{
-    ExecutionEngine, MemoryStore, Priority, RequestKind, RoutineDefinition, Slot, SubmitCommand,
-    VirtualClock,
+    ExecutionEngine, MemoryStore, RequestKind, RoutineDefinition, Slot, SubmitCommand, VirtualClock,
 };
 use support::{one_shot_action, Script, SimFlightControl};
 
@@ -19,7 +18,8 @@ fn build_engine() -> ExecutionEngine<VirtualClock, MemoryStore, SimFlightControl
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(1)),
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -41,7 +41,6 @@ fn submit_cmd_1(
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -95,7 +94,6 @@ fn different_command_ids_are_not_merged() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-a".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -114,7 +112,6 @@ fn different_command_ids_are_not_merged() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-b".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },

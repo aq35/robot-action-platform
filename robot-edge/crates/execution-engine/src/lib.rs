@@ -15,9 +15,9 @@ pub mod ports;
 
 pub use clock::{Clock, ClockReading, Tick, VirtualClock};
 pub use domain::{
-    command_key, occurrence_key, Action, ActionAttemptStatus, CommandOutcome, CommandRecord,
-    ExecutionHistoryEntry, Job, JobId, JobStatus, OwnershipGeneration, PrincipalId, Priority,
-    RejectReason, RequestKind, RoutineDefinition, RoutineId, Slot, StoreState,
+    Action, ActionAttemptStatus, CommandOutcome, CommandRecord, ExecutionHistoryEntry, Job, JobId,
+    JobStatus, OwnershipGeneration, PrincipalId, Priority, RejectReason, RequestKind,
+    RoutineDefinition, RoutineId, SkippedOccurrence, SkippedReason, Slot, StoreState,
 };
 pub use engine::{EngineError, ExecutionEngine};
 pub use gateway::{ApplyOutcome, SubmitCommand};

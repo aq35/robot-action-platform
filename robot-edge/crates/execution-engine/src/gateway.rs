@@ -9,11 +9,14 @@ use crate::engine::{EngineError, ExecutionEngine};
 use crate::persistence::PersistencePort;
 use crate::ports::FlightControlPort;
 
+/// `priority`フィールドは持たない。外部からの要求は常にManual(手動操作・お試し実行、PRDの
+/// [競合ルール](../../../docs/prd/schedule-robot-fleet-conflict-and-failure.md)の優先順位2)として
+/// 扱う。Automaticは`fire_due_occurrences`の内部でのみ使う
+/// (レビュー指摘: 優先度を外部から自由に指定できるAPIにしない)。
 pub struct SubmitCommand {
     pub principal: PrincipalId,
     pub ownership_generation: OwnershipGeneration,
     pub command_id: CommandId,
-    pub priority: Priority,
     pub kind: RequestKind,
 }
 
@@ -21,6 +24,12 @@ pub struct ApplyOutcome {
     pub routine_id: RoutineId,
     /// 実機に実際に適用されている版。ACKはこの値を使う(「ACKと実機適用版が一致する」)。
     pub applied_version: u64,
+}
+
+struct ResolvedExecution {
+    routine_id: Option<RoutineId>,
+    routine_version: Option<u64>,
+    actions: Vec<Action>,
 }
 
 impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F> {
@@ -38,6 +47,7 @@ impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F
     }
 
     /// 無効化・削除済みの定義より古い版が後から到着しても適用しない(SY-01)。
+    /// 進行中のJobはこの呼び出しの影響を受けない(SY-02: actionsは開始時点のスナップショット)。
     pub fn apply_routine_version(
         &mut self,
         def: RoutineDefinition,
@@ -51,9 +61,7 @@ impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F
                 version
             }
         };
-        self.persistence
-            .save(&self.state)
-            .map_err(EngineError::Persistence)?;
+        self.persist()?;
         Ok(ApplyOutcome {
             routine_id,
             applied_version,
@@ -63,6 +71,7 @@ impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F
     pub fn submit(&mut self, cmd: SubmitCommand) -> Result<CommandOutcome, EngineError> {
         // 認可は毎回確認する。失効後は、以前に成立していた結果のキャッシュも開示しない
         // ([ADR 0062](../../../docs/adr/0062-drone-communication-contract.md) 認証・認可の境界)。
+        // この判定だけは、結果をcommandsへ記録しない(認可状態は命令の内容ではないため)。
         if cmd.ownership_generation != self.state.ownership_generation
             || !self.state.authorized_principals.contains(&cmd.principal)
         {
@@ -71,8 +80,12 @@ impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F
             });
         }
 
-        let key = command_key(&cmd.principal, cmd.ownership_generation, &cmd.command_id);
-        if let Some(existing) = self.state.commands.get(&key) {
+        if let Some(existing) = self
+            .state
+            .commands
+            .iter()
+            .find(|c| c.matches_key(&cmd.principal, cmd.ownership_generation, &cmd.command_id))
+        {
             return Ok(if existing.kind == cmd.kind {
                 // 同一の認可主体・機体・所有権世代・命令IDの再送は既存結果を返す(EX-01)。
                 existing.outcome.clone()
@@ -84,44 +97,51 @@ impl<C: Clock, P: PersistencePort, F: FlightControlPort> ExecutionEngine<C, P, F
             });
         }
 
-        let (routine_id, routine_version, actions) = match &cmd.kind {
+        // Routine参照の解決。副作用(Job生成・外部要求)はまだ発生させない。
+        let resolution: Result<ResolvedExecution, RejectReason> = match &cmd.kind {
             RequestKind::ExecuteRoutine { routine_id } => match self.state.routines.get(routine_id)
             {
-                None => {
-                    return Ok(CommandOutcome::Rejected {
-                        reason: RejectReason::RoutineNotFound,
-                    })
-                }
-                Some(r) if r.disabled => {
-                    return Ok(CommandOutcome::Rejected {
-                        reason: RejectReason::RoutineDisabled,
-                    })
-                }
-                Some(r) => (
-                    Some(r.routine_id.clone()),
-                    Some(r.version),
-                    r.actions.clone(),
-                ),
+                None => Err(RejectReason::RoutineNotFound),
+                Some(r) if r.disabled => Err(RejectReason::RoutineDisabled),
+                Some(r) => Ok(ResolvedExecution {
+                    routine_id: Some(r.routine_id.clone()),
+                    routine_version: Some(r.version),
+                    actions: r.actions.clone(),
+                }),
             },
-            RequestKind::ExecuteTrial { actions } => (None, None, actions.clone()),
+            RequestKind::ExecuteTrial { actions } => Ok(ResolvedExecution {
+                routine_id: None,
+                routine_version: None,
+                actions: actions.clone(),
+            }),
         };
 
-        // Occurrence消費と同じく、Job生成(または拒否)と命令の重複排除記録を
-        // 同一のローカル整合性境界(1回のsave)で確定する。
-        let outcome = self.try_start_locked(cmd.priority, routine_id, routine_version, actions);
-        self.state.commands.insert(
-            key,
-            CommandRecord {
-                principal: cmd.principal,
-                ownership_generation: cmd.ownership_generation,
-                command_id: cmd.command_id,
-                kind: cmd.kind,
-                outcome: outcome.clone(),
-            },
-        );
-        self.persistence
-            .save(&self.state)
-            .map_err(EngineError::Persistence)?;
+        // Job生成(または拒否)と命令の重複排除記録を同一のローカル整合性境界で確定する。
+        // 確定済みの拒否(RoutineNotFound/Disabled等)も含めて結果をcommandsへ記録する。
+        // そうしないと、状況が変わった後の同じ命令IDの再送で別の結果が返ってしまう
+        // (EX-01違反。レビュー指摘のP1-5)。
+        let outcome = match resolution {
+            Err(reason) => CommandOutcome::Rejected { reason },
+            Ok(resolved) => self.try_start_locked(
+                Priority::Manual,
+                resolved.routine_id,
+                resolved.routine_version,
+                resolved.actions,
+            )?,
+        };
+
+        self.state.commands.push(CommandRecord {
+            principal: cmd.principal,
+            ownership_generation: cmd.ownership_generation,
+            command_id: cmd.command_id,
+            kind: cmd.kind,
+            outcome: outcome.clone(),
+        });
+        // この時点で、Started系の安全側に重要な永続化(意図→外部要求、EX-02)は
+        // try_start_locked/spawn_job内で既に完了している。ここでの保存失敗はdedupキャッシュの
+        // 耐久性のみに関わるベストエフォートとする(同一プロセス内の再送はBusyへ、再起動後は
+        // RecoveryRequiredへ安全側に倒れるため、失敗しても二重実行には至らない)。
+        let _ = self.persist();
         Ok(outcome)
     }
 }

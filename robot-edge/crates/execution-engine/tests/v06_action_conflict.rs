@@ -13,7 +13,8 @@ use support::{navigate, Script, SimFlightControl};
 type Engine = ExecutionEngine<VirtualClock, MemoryStore, SimFlightControl>;
 
 fn build_engine_with_running_automatic_job(flight_control: SimFlightControl) -> (Engine, String) {
-    let mut engine = ExecutionEngine::new(VirtualClock::new(0), MemoryStore, flight_control);
+    let mut engine =
+        ExecutionEngine::new(VirtualClock::new(0), MemoryStore, flight_control).unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -50,7 +51,6 @@ fn submit_manual(engine: &mut Engine, command_id: &str) -> CommandOutcome {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: command_id.into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "manual-routine".into(),
             },
@@ -125,12 +125,30 @@ fn interruption_outcome_unknown_also_blocks_the_competing_request() {
         CommandOutcome::Rejected {
             reason: RejectReason::InterruptionNotConfirmed
         },
-        "中断結果が不明な場合も、確認できた場合と同様に扱い、新しい実行を開始してはならない"
+        "中断結果が不明な場合、新しい実行を開始してはならない"
     );
     assert_eq!(engine.jobs_count(), 1);
+    // 中断結果Unknownは「中断していない」と確定視できない。安全側に倒し、既存Jobを
+    // RecoveryRequiredにして通常進行(ポーリングでの前進)もブロックする(P1-7)。
     assert_eq!(
         engine.job(&automatic_job_id).unwrap().status,
-        JobStatus::Running
+        JobStatus::RecoveryRequired,
+        "中断結果不明の既存Jobは、物理状態を再確認するまでRecoveryRequiredにする"
+    );
+
+    // RecoveryRequiredになった後は、別の新規要求(優先度を問わず)もブロックされる。
+    let second = submit_manual(&mut engine, "cmd-manual-2");
+    assert_eq!(
+        second,
+        CommandOutcome::Rejected {
+            reason: RejectReason::RecoveryRequired
+        },
+        "RecoveryRequiredの間は新規の競合動作も開始しない"
+    );
+    assert_eq!(
+        engine.jobs_count(),
+        1,
+        "RecoveryRequiredの間に新規Jobを作らない"
     );
 }
 

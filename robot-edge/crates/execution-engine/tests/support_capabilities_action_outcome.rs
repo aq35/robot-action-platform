@@ -6,8 +6,8 @@
 mod support;
 
 use execution_engine::{
-    ActionAttemptStatus, ExecutionEngine, JobStatus, MemoryStore, Priority, RequestKind,
-    RoutineDefinition, Slot, SubmitCommand, VirtualClock,
+    ActionAttemptStatus, ExecutionEngine, JobStatus, MemoryStore, RequestKind, RoutineDefinition,
+    Slot, SubmitCommand, VirtualClock,
 };
 use support::{navigate, Script, SimFlightControl};
 
@@ -17,7 +17,8 @@ fn unknown_action_outcome_is_never_auto_retried() {
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::Unknown),
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -34,7 +35,6 @@ fn unknown_action_outcome_is_never_auto_retried() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -77,7 +77,8 @@ fn failed_action_fails_the_job_and_frees_the_slot() {
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::Fail),
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -94,7 +95,6 @@ fn failed_action_fails_the_job_and_frees_the_slot() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -118,7 +118,8 @@ fn multi_action_routine_advances_through_each_action_in_order() {
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(1)),
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine
         .apply_routine_version(RoutineDefinition {
@@ -135,7 +136,6 @@ fn multi_action_routine_advances_through_each_action_in_order() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },

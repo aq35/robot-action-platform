@@ -26,8 +26,10 @@ impl From<serde_json::Error> for PersistError {
 }
 
 pub trait PersistencePort {
-    /// 起動時に一度呼ばれる。保存された状態がなければ空の状態を返す。
-    fn load(&self) -> StoreState;
+    /// 起動時に一度呼ばれる。保存されたデータが存在しない場合のみ空の状態を返す。
+    /// 存在するが読み込み・復号に失敗した場合は空の状態へ化けさせず、エラーを返す
+    /// (レビュー指摘: 破損したデータを新規受付可能な空状態と区別する)。
+    fn load(&self) -> Result<StoreState, PersistError>;
     fn save(&mut self, state: &StoreState) -> Result<(), PersistError>;
 }
 
@@ -38,8 +40,8 @@ pub trait PersistencePort {
 pub struct MemoryStore;
 
 impl PersistencePort for MemoryStore {
-    fn load(&self) -> StoreState {
-        StoreState::default()
+    fn load(&self) -> Result<StoreState, PersistError> {
+        Ok(StoreState::default())
     }
 
     fn save(&mut self, _state: &StoreState) -> Result<(), PersistError> {
@@ -61,10 +63,11 @@ impl FileStore {
 }
 
 impl PersistencePort for FileStore {
-    fn load(&self) -> StoreState {
+    fn load(&self) -> Result<StoreState, PersistError> {
         match fs::read(&self.path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
-            Err(_) => StoreState::default(),
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(StoreState::default()),
+            Err(e) => Err(PersistError::Io(e)),
         }
     }
 

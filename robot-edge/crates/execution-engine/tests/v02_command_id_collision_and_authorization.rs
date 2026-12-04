@@ -10,8 +10,8 @@
 mod support;
 
 use execution_engine::{
-    CommandOutcome, ExecutionEngine, MemoryStore, Priority, RejectReason, RequestKind,
-    RoutineDefinition, SubmitCommand, VirtualClock,
+    CommandOutcome, ExecutionEngine, MemoryStore, RejectReason, RequestKind, RoutineDefinition,
+    SubmitCommand, VirtualClock,
 };
 use support::{navigate, Script, SimFlightControl};
 
@@ -20,7 +20,8 @@ fn build_engine() -> ExecutionEngine<VirtualClock, MemoryStore, SimFlightControl
         VirtualClock::new(0),
         MemoryStore,
         SimFlightControl::new(Script::SucceedAfter(100)), // 完了させない(枠を占有したままにする)
-    );
+    )
+    .unwrap();
     engine.authorize_principal("owner-1", 1);
     engine.authorize_principal("owner-2", 1);
     engine
@@ -53,7 +54,6 @@ fn same_key_different_content_is_rejected_as_conflict() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -70,7 +70,6 @@ fn same_key_different_content_is_rejected_as_conflict() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r2".into(),
             },
@@ -89,7 +88,6 @@ fn same_key_different_content_is_rejected_as_conflict() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -108,7 +106,6 @@ fn revoked_principal_cannot_read_back_previous_result() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -125,7 +122,6 @@ fn revoked_principal_cannot_read_back_previous_result() {
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "cmd-1".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -151,7 +147,6 @@ fn same_command_id_used_independently_by_a_different_principal_is_not_a_collisio
             principal: "owner-1".into(),
             ownership_generation: 1,
             command_id: "shared-id".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r1".into(),
             },
@@ -167,7 +162,6 @@ fn same_command_id_used_independently_by_a_different_principal_is_not_a_collisio
             principal: "owner-2".into(),
             ownership_generation: 1,
             command_id: "shared-id".into(),
-            priority: Priority::Manual,
             kind: RequestKind::ExecuteRoutine {
                 routine_id: "r2".into(),
             },
@@ -178,5 +172,48 @@ fn same_command_id_used_independently_by_a_different_principal_is_not_a_collisio
         CommandOutcome::Rejected {
             reason: RejectReason::Busy
         }
+    );
+}
+
+#[test]
+fn principal_and_command_id_concatenation_does_not_collide_across_fields() {
+    // P1-5の退行防止テスト。重複排除キーがかつて文字列結合("{principal}|{gen}|{command_id}")
+    // だった頃は、principal="a"・command_id="b|1|c" と principal="a|1|b"・command_id="c"
+    // (いずれもownership_generation=1)が同じ文字列"a|1|b|1|c"に結合され、無関係な2件の命令が
+    // 衝突していた。現在はフィールドごとの一致で判定するため、この2件は独立に扱われる。
+    let mut engine = build_engine();
+    engine.authorize_principal("a", 1);
+    engine.authorize_principal("a|1|b", 1);
+
+    let first = engine
+        .submit(SubmitCommand {
+            principal: "a".into(),
+            ownership_generation: 1,
+            command_id: "b|1|c".into(),
+            kind: RequestKind::ExecuteRoutine {
+                routine_id: "r1".into(),
+            },
+        })
+        .unwrap();
+    assert!(matches!(first, CommandOutcome::Started { .. }));
+
+    let second = engine
+        .submit(SubmitCommand {
+            principal: "a|1|b".into(),
+            ownership_generation: 1,
+            command_id: "c".into(),
+            kind: RequestKind::ExecuteRoutine {
+                routine_id: "r2".into(),
+            },
+        })
+        .unwrap();
+    // 文字列結合キーが衝突していた旧実装では、kindの不一致からContentConflictを返していた。
+    // 正しくは完全に独立な命令であり、実行枠が先の命令で占有されているためBusyになる。
+    assert_eq!(
+        second,
+        CommandOutcome::Rejected {
+            reason: RejectReason::Busy
+        },
+        "別フィールドの組み合わせによる重複排除キーの衝突があってはならない"
     );
 }
