@@ -53,6 +53,11 @@ flowchart LR
 この調査は候補を作るための初期確認であり、部品の採用判断ではない。
 [技術調査基準](../guides/technical-research.md)に沿って、適合性・除外根拠・未確認事項・実験方法を後続PRに残す。
 
+## 後続の比較調査
+
+[飛行スタック・開発プラットフォームの比較調査](drone-flight-stack-comparison.md)でPX4・ArduPilot・Crazyflie等を評価候補として整理した。
+[シミュレーション計画](drone-flight-stack-simulation-plan.md)でF1の初期検証範囲を提案する。
+
 ## 評価の進め方
 
 1. 既製の検証機材・シミュレーションで責務境界を確認する。
