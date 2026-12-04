@@ -2,7 +2,7 @@
 type: prd
 status: draft
 owner: プロジェクト保守担当
-created: "2026-12-05"
+created: "2026-12-04"
 review_by: "2027-02-28"
 ---
 
@@ -21,9 +21,9 @@ Scheduleは、Triggerの中の「時間指定」という一種類として位�
 | Trigger | 行動を開始するきっかけ。時間指定(Scheduleはこの一種)・状況検知(帰宅・人検知等)・手動実行のいずれか | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)のScheduleは時間指定の一種としてのみ使う。状況検知・手動実行は新しい概念 |
 | Condition | 行動を実行してよい条件。意味が曖昧になりやすいため、下表の4種に分けて検討する | **既存ADRに対応するものがない。新しい概念** |
 | Action | ロボットにさせること。移動・発話・表情・動作・待機・条件判定・充電・通知・連携などの種別を想定するが、具体的な種別一覧はまだ決めていない | [ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のStep(`NAVIGATE`/`INTERACT_FACILITY`/`WAIT_CONFIRMATION`)は表現力が不足している。種別を広げる前に、利用者がどこまで自由に組み合わせられるべきかを決める |
-| **Autonomous Behavior** | **ロボット自身の判断で行う動作**(障害物回避・バッテリー管理・充電判断・行動の競合判定)。利用者が作成するRoutineとは別の層 | 新しい概念。[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のBehaviorPolicy(常駐の反射行動)に近いが、充電管理・競合判定まで含める点は見直しが必要 |
-| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限)。Routine・Autonomous Behaviorより優先する | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。企業向けのまま使える想定だが要件としての優先順位の明記が必要 |
-| Job | 個々の実行単位 | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)のまま使えそうだが、複数のRoutineが同時に実行主張した場合の扱い(行動の競合)は未決 |
+| **Autonomous Behavior** | **ロボット自身の判断で行う動作**(障害物回避・通常の充電判断・行動の競合判定)。利用者が作成するRoutineとは別の層 | 新しい概念。[ADR 0050](../adr/0050-job-steps-and-behavior-policies.md)のBehaviorPolicy(常駐の反射行動)に近いが、充電判断・競合判定まで含める点は見直しが必要 |
+| **Safety Control** | **利用者のRoutineでは無効化できない**安全制約(緊急停止・異常検知・動作制限・**バッテリー残量が危険域まで低下した場合の強制充電**)。Routine・Autonomous Behaviorより優先する | [ADR 0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md)のデッドマンスイッチ・ハードウェアウォッチドッグがこれに相当。企業向けのまま使える想定だが要件としての優先順位の明記が必要 |
+| Job | 個々の実行単位。進行判定(競合判定含む)は実機のAutonomous Behaviorが担う | [ADR 0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md)の「バックエンドが常時一元判定する」前提とは異なる。Job自体(実行単位という形)は再利用できるが、進行判定ロジックの移動先を見直す必要がある |
 | Robot | 実行主体 | [ADR 0038](../adr/0038-robot-pooling-and-failover.md)のまま使えるが、企業向けの「モデル/個体プール化」の前提は見直しが必要 |
 | ExecutionHistory | 実行結果の記録 | 既存の監査・履歴の仕組み([ADR 0042](../adr/0042-robot-remote-command-authorization-gateway.md)等)を再利用する想定 |
 | Capability(能力) | ロボットの機種が実行できるAction種別の一覧。利用者が実行不能なActionを含む行動を作成できないようにする | **既存ADRに対応するものがない。新しい概念**。初期は機種1種類のみのため、汎用的な能力管理基盤までは作らない。将来機種が増えた場合の拡張点として概念だけ記録する |

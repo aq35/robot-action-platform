@@ -10,7 +10,7 @@
 - クラウドの正本・実機の物理的実行状態の分離: [ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)
 - 業務シナリオ(仮)から見つかった不足への対応: [ADR 0057](../adr/0057-work-plan-template-entity.md)(作業計画・テンプレート)、[ADR 0058](../adr/0058-site-floor-location-master-data.md)(拠点マスタ)、[ADR 0059](../adr/0059-schedule-robot-permission-model.md)(permissionベースの権限モデル)。業務シナリオ自体は[docs/prd/schedule-robot-fleet-scenarios.md](schedule-robot-fleet-scenarios.md)
 
-## 既存ADR(0036〜0059)への影響整理(2026-12-05、2回目の再レビューを受けて更新)
+## 既存ADR(0036〜0059)への影響整理(2026-12-04、2回目の再レビューを受けて更新)
 
 [docs/prd/schedule-robot-fleet.md](schedule-robot-fleet.md)を企業向けフリート管理から個人・家庭向けに書き替えたことを受けた整理。**ADR本文はまだ更新していない**。
 PR #19の2回目の再レビューで「未承認の設計を温存するために新しい設計を複雑にする必要はない」という指摘を受け、初版の「直接再利用」を見直し、より踏み込んだ分類に変更した。
