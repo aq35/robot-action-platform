@@ -6,7 +6,9 @@ review_by: "2026-12-31"
 
 ## ステータス
 
-承認
+一部置き換え
+
+`Authorization` ヘッダーをそのまま ALB・サービスへ転送する部分は [ADR 0031](0031-edge-auth-and-internal-service-auth.md) が置き換える(提案中)。CloudFront の HTTPS 限定・ALB 内部専用という決定自体は維持する。
 
 ## コンテキスト
 
