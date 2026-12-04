@@ -19,7 +19,7 @@ review_by: "2027-03-31"
 - コード・スキーマには「テナント管理者」「業務管理者」のようなロール名を固定で書かない。判定は次のようなpermission文字列単位で行う(具体的な命名・粒度は実装PRで調整する)。
   - `schedule:read`・`schedule:write`(既存のGraphQL/proto草案で使用済み)
   - `job:advance`(既存)
-  - `plan:read`・`plan:write`([ADR 0057](0057-work-plan-template-entity.md))
+  - `routine:read`・`routine:write`(Routineの作成・更新、[ADR 0057](0057-work-plan-template-entity.md)改訂版)
   - `site:manage`([ADR 0058](0058-site-floor-location-master-data.md))
   - `robot:provision`(ロボット個体の登録、[ADR 0046](0046-robot-device-credential-lifecycle.md))
   - `robot:maintain`(`MAINTENANCE`→`AVAILABLE`の復帰判定、[ADR 0048](0048-robot-ota-maintenance-and-zero-downtime-cloud.md))
@@ -35,6 +35,6 @@ review_by: "2027-03-31"
 
 ## 影響
 
-- `plan:*`・`site:manage`・`robot:provision`・`robot:maintain`・`robot:replace`・`alert:acknowledge`の具体的なpermission名・粒度は実装PRで調整する。
+- `routine:*`・`site:manage`・`robot:provision`・`robot:maintain`・`robot:replace`・`alert:acknowledge`の具体的なpermission名・粒度は実装PRで調整する。
 - 既存のGraphQLスキーマ([proto/schedulerobot/v1/schedulerobot.graphql](../../proto/schedulerobot/v1/schedulerobot.graphql))の`@auth(requires: ...)`は、本ADRのpermission命名に合わせて見直す([ADR 0057](0057-work-plan-template-entity.md)・[ADR 0058](0058-site-floor-location-master-data.md)のRPC追加と合わせて別コミットで反映)。
 - テナントごとのロール編集UIの要否は実装PRで決める。[既知のギャップ](../architecture/known-gaps-schedule-robot.md)に記録する。

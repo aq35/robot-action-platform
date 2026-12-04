@@ -2,7 +2,7 @@
 review_by: "2027-03-31"
 ---
 
-# ADR 0047: スケジュールとジョブの分離、および複数経路からのステップ進行制御
+# ADR 0047: Routineの進行判定は実機が担い、Scheduleは時間指定Triggerの一種として扱う
 
 ## ステータス
 
@@ -10,54 +10,29 @@ review_by: "2027-03-31"
 
 ## コンテキスト
 
-[docs/prd/schedule-robot-fleet.md](../prd/schedule-robot-fleet.md)のロボット制御は、「いつ・誰が・どのモデルを予約したか」という時間枠(スケジュール)と、「実機が実行する作業ステップの配列」という実行単位を、同じ概念として扱ってきた。
-現場では、各ウェイポイント到着後の「次へ進む」操作を、スマホアプリ(遠隔)とロボット本体のタッチパネル(現場)の両方から行える必要がある。両経路から同時に進行操作が届いた場合の整合性と、進行操作を行った人物の特定(監査)が課題になる。
+**2026-12-04、個人・家庭向けへの方針転換に合わせて全面改訂した。企業向け旧版の内容はGit履歴から確認できる。**
+[docs/prd/schedule-robot-fleet-domain-model.md](../prd/schedule-robot-fleet-domain-model.md)で、Schedule(時間枠の予約)を中心に据える設計から、Routine(利用者が作成する一連の行動)を中心に据える設計へ転換した。
+旧版は「クラウドが常にステップ進行を一元判定する」企業向け前提だったが、個人・家庭向けでは通信断のたびに機能が制限されると生活用途として使いにくい。[同PRDのクラウドと実機の責務分離](../prd/schedule-robot-fleet-domain-model.md#クラウドと実機の責務分離要見直し2026-12-04時点の方向性)の方針に従い、進行判定の主体を実機に移す。
 
 ## 決定
 
-- **Schedule(スケジュール)**と**Job(ジョブ)**を別の概念として分離する。
-  - Schedule: 予約の時間枠(`start_at`、`end_at`、`owner_user_sub`、`assigned_robot_id`)。クラウドの予約台帳が管理する。
-  - Job: クラウドがScheduleから生成する実行単位(ステップの配列、`job_id`、`job_version`、`expires_at`)。実機はJobのステップを進行するだけで、予約・時間枠を意識しない。Jobは開始時刻ちょうどに生成するのではなく、後述の事前配布の仕組みに合わせて開始時刻より前に生成・配布する。
-  - Jobの`expires_at`は[ADR 0039](0039-robot-two-layer-state-management.md)が決めた計画の有効期限の仕組みをそのまま使う。新しい期限管理は作らない。
-- ステップの進行操作(「次へ進む」)は、次の2経路から受け付ける。
-  1. スマホ・管理画面: GraphQL API経由。Cognito認証+`pkg/authz`の認可判定を経る。
-  2. ロボットのタッチパネルUI: 実機のMQTT接続(X.509デバイス証明書、[ADR 0046](0046-robot-device-credential-lifecycle.md))経由で、IoT Core Rules経由でバックエンドへ送る。
-  - **操作者の識別**: どちらの経路でも、進行操作には操作者を識別する情報を含める。タッチパネルUI側はPINコードまたはQRコードによる軽量な識別(具体的な方式は実装PRで比較)を必須とし、「実機に物理的に触れられること」自体を権限とはみなさない。
-  - **オフライン中の操作者権限失効**: 実機がオフラインの間、タッチパネルUIの識別情報(PIN/QRトークン)の失効をクラウドへ即時確認する手段はない。失効済みの操作者がオフライン中に行った進行操作も[ADR 0056](0056-cloud-authority-vs-physical-execution-state.md)の実行状態として記録される。本ADRが範囲とするのは事後検知までとする。再接続後にクラウド側が失効済み操作者による操作を検知し、[ADR 0043](0043-business-alert-and-system-error-separation.md)の`BIZ_ACTION_REQUIRED`として監査対象にする。事前の即時失効まで必要な場合は、識別情報の有効期間自体を短くする(具体的な期間は実装PRで決める)。
-  - **判定はバックエンドで一元化する**: どちらの経路から来た進行操作も、ロボットの実機ファームウェアが単独で確定させず、必ずバックエンドに届けて次の整合性判定を通す。実機は、バックエンドが確定した結果を受けてから次のステップへ進む。
-- **ステップ進行の整合性(CAS)**: Jobの各ステップに連番(`step_index`)を持たせ、進行要求には現在の`step_index`を含める。バックエンドは、要求の`step_index`が現在の値と一致する場合のみ次のステップへの遷移を許可する(Compare-And-Swap)。一致しない場合は拒否し、呼び出し元に現在の状態を返す。
-  - **不可逆なStepのCAS不一致**: [ADR 0056](0056-cloud-authority-vs-physical-execution-state.md)が定める、Stepの可逆性属性が`irreversible`の場合、CAS不一致を検知してもクラウドの値で無条件に上書きしない。実機が既に実行済みと報告した場合は、クラウド側の`current_step_index`を実機の報告に合わせて前進させ、不一致自体を[ADR 0043](0043-business-alert-and-system-error-separation.md)の`BIZ_ACTION_REQUIRED`としてテナント管理者の確認を求める。`reversible`なStepは本項の従来通り、クラウドの値で上書きする。
-- **Job配布のACK**: クラウドがJobをロボットへ配布する際は`job_id`・`job_version`を付与する。ロボットは受信後、必ず`JOB_ACCEPTED`をクラウドへ返す。一定時間(具体的な秒数は実装PRで決める)内にACKが届かない場合、[ADR 0036](0036-event-driven-schedule-and-robot-control.md)の再試行機構に従い再送し、それでも届かない場合は[ADR 0043](0043-business-alert-and-system-error-separation.md)の`BIZ_ACTION_REQUIRED`として扱う。
-- **事前配布(Prefetch)と開始ゲート**: Jobは開始時刻(`start_at`)ちょうどに初めて送るのではなく、開始前の一定時間(例: 15分前、具体的な値は実装PRで決める)に事前配布する。ロボットが`JOB_ACCEPTED`を返した時点でクラウド側は「配布済み」とみなす。
-  - `RUNNING`への遷移は、事前にロボットからの`JOB_ACCEPTED`を受け取っていることを前提条件(ゲート)とする。クラウド側だけが画面上で`RUNNING`を表示し、実機にジョブが一度も届いていない状態を作らない。
-  - `start_at`の時点でオンラインであれば、クラウドからの開始合図またはロボット自身のNTP同期済み時刻のいずれかで実行を開始する。`start_at`の瞬間に一時的にオフラインでも、事前配布が完了していれば実機は自律的に時刻通り開始できる。
-  - 事前配布が一度も成功せず(`JOB_ACCEPTED`が届かない)、Jobの`expires_at`を過ぎてもロボットがオフラインのままだった場合のみ、当該スケジュールを`FAILED`(配信不能)にし、[ADR 0043](0043-business-alert-and-system-error-separation.md)の`BIZ_ACTION_REQUIRED`を発行する。
-- **事前配布後・開始前の事後変更・キャンセル**: 事前配布が完了した後、開始時刻より前にスケジュールが変更・キャンセルされた場合、クラウドは`job_version`をインクリメントした上書きJob、またはキャンセル通知をロボットへ送る。ロボットがオフラインで上書きを受け取れない場合は、テナント管理者・利用者に「変更反映待ち」の警告を表示し、変更が実際に反映されたことを確認できるまで確定扱いにしない。
-- **Jobの実行許可の有効期間(オフライン耐性と即時キャンセルの両立不可を認める)**: 「通信が切れてもオフラインで現場動作を継続できること」と「クラウドから即時にキャンセル・実行停止できること」は、ロボットがキャンセル発生後ずっとオフラインのままだった場合に両立しない。これは技術選定ではなく要件の優先度の問題として、以下の方針を採用する。
-  - Jobの事前配布のリードタイム(例: 開始15分前)を、オフラインのまま自律実行してよい最大の猶予期間の上限とみなす。長時間前からの事前配布は行わない(リードタイムを長くするほど、配布後に発生したキャンセル・テナント解約([ADR 0045](0045-schedule-robot-tenant-offboarding-and-retention.md))が反映されないまま実行される時間窓が広がるため)。
-  - [ADR 0056](0056-cloud-authority-vs-physical-execution-state.md)の可逆性属性が`irreversible`なStepを含むJobは、当該Stepの実行直前に改めてクラウドへの到達性を要求し、再接続できない場合はそのStepを実行せず`WAIT_CONFIRMATION`相当で待機する(具体的な判定方法は実装PRで決める)。`reversible`なStepのみのJobは、本ADRの既存の事前配布+オフライン継続をそのまま適用する。
-  - 上記の優先度(オフライン耐性を一定時間に限定し、不可逆な操作は直前の再確認を必須にする)は、PRDの受け入れ条件として明記する([関連ADR一覧](../prd/schedule-robot-fleet-related-adrs.md)から追跡する)。
-- **一時的な通信断時のローカル優先と事後同期**: 実機は、クラウドとの接続が一時的に切れている間もタッチパネルUIからの進行操作をローカルに記録し、現場作業を継続できるようにする。通信が復帰した時点で、ローカルに記録した進行履歴をバックエンドへ同期(Reconcile)し、CASで整合性を確認する。
-
-## 責務の整理
-
-- **Jobの存在・割り当て・変更の正本はクラウド**: 「誰が予約したか」「どのロボットに割り当てたか」「事後変更・キャンセルされたか」の公式な記録は常にクラウドの予約台帳が持つ。ロボットが自分だけのJobを生成することはない。
-- **実行開始の前提条件は「配布+ACK」**: ロボットに一度もJobが届いていない状態を、クラウド側だけの判断で`RUNNING`にすることはしない。
-- **開始後のステップ進行の正本もクラウド、通信断時のみ実機がローカル優先**: 各ステップの進行判定(CAS)は、通信が繋がっている限り常にバックエンドで確定させる。通信が一時的に切れている間だけ、実機はローカルで進行を記録し、復帰後にバックエンドへ事後同期(Reconcile)して整合性を確認する。
+- **Routine**は、Trigger・Condition・Actionの組み合わせを持つ、利用者が作成する一連の行動である。**Schedule(時間枠)は、Triggerの中の「時間指定」という一種類**として扱い、特別扱いしない(手動実行・状況検知も対等なTrigger)。
+- **クラウドの責務**: Routineの作成・保存・配布、遠隔操作(手動実行命令)の受付・認可、実行履歴(ExecutionHistory)の集約。
+- **実機の責務**: Triggerの判定(時間指定はローカル時計+NTP同期、[ADR 0039](0039-robot-two-layer-state-management.md)のまま)、Conditionの判定、Actionの実行、複数Routineが競合した場合の判定。競合時の優先順位は[docs/prd/schedule-robot-fleet-conflict-and-failure.md](../prd/schedule-robot-fleet-conflict-and-failure.md)が決定済み(Safety Control > ロボットの必須動作 > 手動操作 > 自動実行)。初期リリースは同時実行Routineを1つに制限する。
+- **行動定義の同期状態**: Routineはクラウドで`保存済み`→実機への配布中は`反映待ち`→配布成功で`反映済み`、配布に失敗すれば`反映失敗`という状態を持つ。削除・無効化も同様に扱う。配布には`routine_id`・`routine_version`を付与し、実機は受信後に受領応答(旧版の`JOB_ACCEPTED`と同じ仕組み)を返す。具体的なスキーマは実装PRで決める。
+- **複数経路からの手動実行**は維持する。スマホアプリ(クラウド経由)とロボット本体のタッチパネルUIの両方から実行できる。どちらの経路でも操作者を識別する情報を含める(PIN/QR等、具体的な方式は実装PRで決める)。「ロボットに物理的に触れられること」自体を権限とはみなさない([ADR 0042](0042-robot-remote-command-authorization-gateway.md)の既存方針を維持)。
+- **進行判定は実機のAutonomous Behaviorが行う**。クラウドは実機からの実行結果の報告を受けて履行履歴に記録するのみで、ステップ単位のCompare-And-Swap判定をクラウド側で行わない(旧版の方針から転換)。
+- **不可逆なActionの扱い**は[ADR 0056](0056-cloud-authority-vs-physical-execution-state.md)の可逆性属性を維持する。オフラインの状態で不可逆なActionを長時間後に実行することを避けるため、実行直前にクラウドへの再接続を試み、再接続できない場合はそのActionを実行せず待機する([docs/prd/schedule-robot-fleet-domain-model.md](../prd/schedule-robot-fleet-domain-model.md)の「Conditionの種類」の待機条件に相当)。
 
 ## 理由と代替案
 
-- **物理的にロボットに触れられることを、進行操作の権限とみなす案**: 棄却。[ADR 0042](0042-robot-remote-command-authorization-gateway.md)・PRDのSC-03(監査証跡に実行者を含める)の要件を満たせない。スマホ経路と同じ強度の操作者識別を求める。
-- **ロボットのタッチパネルUIがステップ進行を単独で確定させ、クラウドには事後報告のみ送る案**: 棄却。スマホとタッチパネルの同時操作時に、どちらが正本かが決まらず、ステップの飛び越え・巻き戻りが発生しうる。判定は必ずバックエンドに一元化する。
-- **通信断時にローカルでの進行操作自体を止める案**: 棄却。PRDのRB-04(クラウド通信の瞬断に現場動作が影響されない)の要件に反する。ローカル優先+事後のCAS照合で安全性を確保する。
-- **一時的な通信断(本ADR)と、[ADR 0038](0038-robot-pooling-and-failover.md)が扱う確定的な故障・切断(LWT)を同じ扱いにする案**: 棄却。本ADRが扱うのは、現場作業が継続できる短時間のネットワーク瞬断であり、[ADR 0038](0038-robot-pooling-and-failover.md)が扱う`BROKEN`状態への遷移(ハードウェア故障、恒久的な切断)とは異なる事象である。両者の判定基準(瞬断とみなす時間の閾値)は実装PRで決める。
-- **開始時刻ちょうどにJobを配布する案(事前配布なし)**: 棄却。開始時刻にたまたま通信が切れていると、配布自体が失敗し現場が動けなくなる。開始前の事前配布+ACKにより、開始時刻の瞬断に対する耐性を持たせる。
-- **ACKを待たずに`RUNNING`へ遷移する案**: 棄却。実機にJobが届いていないのに画面上だけ「実行中」と表示される状態を防ぐため、`RUNNING`への遷移はACK受領を前提条件にする。
+- **クラウドが常にステップ進行を一元判定する案(本ADRの初版の前提)**: 棄却。個人・家庭向けでは、通信断のたびに生活動作が制限されるのは利用体験として許容できない。実機が自律的に行動を継続できることを優先する。
+- **物理的にロボットに触れられることを、進行操作の権限とみなす案**: 棄却(旧版からの継続判断)。監査証跡に実行者を含める要件を満たせない。スマホ経路と同じ強度の操作者識別を求める。
+- **ステップ進行の整合性をCASで一元管理し続ける案**: 棄却。クラウドが正本でなくなった以上、CASという仕組み自体の前提(1つの正本に対する排他制御)が成立しない。実機が自身のRoutineの進行を直接管理する。
 
 ## 影響
 
-- Job・Scheduleのスキーマ分離、`step_index`・`job_version`の具体的な型は[proto/schedulerobot/v1/schedulerobot.proto](../../proto/schedulerobot/v1/schedulerobot.proto)(バックエンド内部契約)と[schedulerobot.graphql](../../proto/schedulerobot/v1/schedulerobot.graphql)(スマホ・管理画面向け草案)に定義した。GraphQL側は[ADR 0032](0032-admin-bff-graphql-for-production.md)・[ADR 0033](0033-graphql-auth-directive-adapter.md)の`@auth`ディレクティブ方式を前提にしている。本ADRはまだ「提案」ステータスであり、両スキーマとも未確定。どのサービス/BFFがGraphQL側をホストするかも未決([既知のギャップ](../architecture/known-gaps-schedule-robot.md))。
-  - PR #19レビューで見つかった両スキーマ間の不整合は修正済み: `GetSchedule`・`UpdateSchedule`・`GetJob`の欠落、MTG参加者・会議URLフィールドの欠落、`ownerUserSub`省略時の意味の相違、可逆性属性の欠落。
-- タッチパネルUIの操作者識別方式(PIN/QR/その他)は実装PRで比較する。上記protoでは`operator_touchpanel_token`という抽象化されたフィールドのみを置き、具体的な発行方式は決めていない。
-- MQTTトピック設計(例: `tenants/{tenant_id}/robots/{robot_id}/jobs/{job_id}/advance`)は実装PRで確定する。
-- 事前配布を開始する具体的なタイミング(開始何分前か)、瞬断とみなす時間の閾値、ACKのタイムアウト秒数は実装PRで決める。[既知のギャップ](../architecture/known-gaps-schedule-robot.md)に記録する。
+- [proto/schedulerobot/v1/schedulerobot.proto](../../proto/schedulerobot/v1/schedulerobot.proto)・[schedulerobot.graphql](../../proto/schedulerobot/v1/schedulerobot.graphql)は、本ADRの旧版(Schedule/Job中心、バックエンドCAS判定)を前提に書かれており、個人向けのRoutine/Trigger/Condition/Action/行動定義の同期状態に合わせた書き替えが必要。**本ADRはスキーマの書き替えをまだ行っていない**(別作業とする)。
+- タッチパネルUIの操作者識別方式(PIN/QR/その他)は実装PRで比較する。
+- 行動定義の同期状態の具体的なスキーマ、配布の受領応答のタイムアウト秒数は実装PRで決める。[既知のギャップ](../architecture/known-gaps-schedule-robot.md)に記録する。
+- [ADR 0055](0055-robot-edge-offline-persistence-and-reconcile.md)は、本ADRの転換(実機主体の進行判定)に合わせて改訂する。

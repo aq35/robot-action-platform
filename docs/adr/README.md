@@ -73,17 +73,17 @@ ADR 一覧にも同じ状態名を記載し、置き換えがある場合は置�
 | [0044](0044-testability-clock-and-io-ports.md) | テスト容易性: Clock/AWS/実機I/Oのポート分離 | 時間とAWS呼び出しをポート越しに抽象化し、評価の大半をローカルgo testで完結させる | 提案 | — |
 | [0045](0045-schedule-robot-tenant-offboarding-and-retention.md) | テナント退会時のスケジュール・ロボット台帳の削除・保持方針 | 即時の通信遮断、猶予期間後の個人情報削除、監査データは匿名化して法定保存期間保持 | 提案 | — |
 | [0046](0046-robot-device-credential-lifecycle.md) | ロボット実機のデバイス資格情報ライフサイクル | 個体ごとのX.509証明書、フリートプロビジョニング、自動ローテーション、即時失効 | 提案 | — |
-| [0047](0047-schedule-job-separation-and-multi-channel-advance.md) | スケジュールとジョブの分離、複数経路からのステップ進行制御 | Schedule/Jobを分離。事前配布+ACKをRUNNING遷移のゲートにし、CAS判定をバックエンドに一元化 | 提案 | — |
+| [0047](0047-schedule-job-separation-and-multi-channel-advance.md) | Routineの進行判定は実機が担い、Scheduleは時間指定Triggerの一種として扱う(個人向けに改訂) | Scheduleを時間指定Triggerの一種に再定義。ステップ進行判定をクラウドの一元CASから実機のAutonomous Behaviorへ移した | 提案 | — |
 | [0048](0048-robot-ota-maintenance-and-zero-downtime-cloud.md) | ロボットフリートのOTAメンテナンスとクラウド無停止運用 | 1テナント1台までのローリング更新、IoT Jobsのカナリア配信、SSM Parameter StoreのメンテナンスモードフラグがADR0035の最初の適用例 | 提案 | — |
 | [0049](0049-robot-face-asset-prefetch-and-state-sync.md) | ロボットの顔アセット事前配布と軽量な状態同期 | 顔は映像でなく状態コードのみ同期。アセットはS3+CloudFrontで事前配布。レンダリング方式は本リポジトリの対象外 | 提案 | — |
-| [0050](0050-job-steps-and-behavior-policies.md) | Jobは順次ステップと常駐の振る舞いポリシーに分ける | 移動・設備連携等のステップと、人検知時の反射行動等の常駐ポリシーを分離。ポリシー判定はエッジで完結 | 提案 | — |
+| [0050](0050-job-steps-and-behavior-policies.md) | RoutineはActionの配列と、自律的な振る舞いの2層で構成する(個人向けに改訂) | Step→Action、BehaviorPolicy→常駐の振る舞いに読み替え。充電判断・競合判定もAutonomous Behaviorに含めた | 提案 | — |
 | [0051](0051-robot-edge-scope-and-repo-placement.md) | ロボットエッジ(Rust/ラズパイ)をこのリポジトリで扱う方針 | 新規`robot-edge/`(Cargo workspace)を追加。ADR0003の1サービス=1パイプラインの対象外とし、配布はADR0048のOTAを再利用 | 提案 | — |
 | [0052](0052-robot-edge-cargo-workspace-and-nodes.md) | Cargo workspace構成とノード分割 | 共通型クレート+役割ごとのバイナリ(motor-control/safety-monitor/cloud-sync/scheduler)。ノード間IPCはまずUnixソケット、Zenoh等は将来候補 | 提案 | — |
 | [0053](0053-robot-edge-shared-types-from-proto.md) | エッジ側の型定義は`schedulerobot.proto`を単一の正本にする | Rust側は`prost`で同じprotoから生成し、独自に型を再定義しない。GraphQLはエッジが参照しない | 提案 | — |
 | [0054](0054-robot-edge-failsafe-and-deadman-switch.md) | フェイルセーフ・デッドマンスイッチの発火条件 | ローカルノードの応答なしでのみ緊急停止。クラウドとの通信断単体では発火させない(ADR0047のオフライン継続と区別) | 提案 | — |
-| [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のオフライン永続化とReconcile | ローカルSQLiteにJob状態を保存。再接続時にReconcileStepsでクラウドへ事後同期。クラウドが正本という原則は維持 | 提案 | — |
+| [0055](0055-robot-edge-offline-persistence-and-reconcile.md) | エッジ側のローカル永続化と実行履歴の同期(個人向けに改訂) | クラウド側CAS判定への事後同期を廃止。Routineの進行状態はローカルが正本、ExecutionHistoryのみクラウドへ同期 | 提案 | — |
 | [0056](0056-cloud-authority-vs-physical-execution-state.md) | クラウドの正本・実機の物理的実行・確認済み状態を区別する | PR#19レビューで判明した矛盾への対応。不可逆なStepはCAS不一致でも無条件上書きせず人間の確認を求める。FAILEDは物理停止の証明ではない | 提案 | — |
-| [0057](0057-work-plan-template-entity.md) | 作業計画(Plan)を再利用可能なテンプレートとして分離する | ScheduleとPlanを分離。ROBOT_CONTROLはplan_idを参照し、Jobは配布時点のスナップショットを持つ | 提案 | — |
+| [0057](0057-work-plan-template-entity.md) | Plan(作業計画)はRoutineに統合し、独立したエンティティにしない(個人向けに改訂) | 独立のPlanエンティティを廃止し、RoutineがAction列を直接持つ。テンプレート再利用は初期スコープで想定しない | 提案 | — |
 | [0058](0058-site-floor-location-master-data.md) | 拠点(Site/Floor/Location)マスタデータを新設する | destination_id/facility_idの登録元を定義。3階層でテナント境界内に限定 | 提案 | — |
 | [0059](0059-schedule-robot-permission-model.md) | 本ドメインの権限はpermissionベースとし、ロール名を固定しない | ADR 0011の既存の仕組みを再利用。業務シナリオの5役割はpermissionの組み合わせ例として扱う | 提案 | — |
 

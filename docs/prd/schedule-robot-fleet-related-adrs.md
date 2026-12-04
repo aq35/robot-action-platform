@@ -10,10 +10,10 @@
 - クラウドの正本・実機の物理的実行状態の分離: [ADR 0056](../adr/0056-cloud-authority-vs-physical-execution-state.md)
 - 業務シナリオ(仮)から見つかった不足への対応: [ADR 0057](../adr/0057-work-plan-template-entity.md)(作業計画・テンプレート)、[ADR 0058](../adr/0058-site-floor-location-master-data.md)(拠点マスタ)、[ADR 0059](../adr/0059-schedule-robot-permission-model.md)(permissionベースの権限モデル)。業務シナリオ自体は[docs/prd/schedule-robot-fleet-scenarios.md](schedule-robot-fleet-scenarios.md)
 
-## 既存ADR(0036〜0059)への影響整理(2026-12-04、2回目の再レビューを受けて更新)
+## 既存ADR(0036〜0059)への影響整理(2026-12-04更新)
 
-[docs/prd/schedule-robot-fleet.md](schedule-robot-fleet.md)を企業向けフリート管理から個人・家庭向けに書き替えたことを受けた整理。**ADR本文はまだ更新していない**。
-PR #19の2回目の再レビューで「未承認の設計を温存するために新しい設計を複雑にする必要はない」という指摘を受け、初版の「直接再利用」を見直し、より踏み込んだ分類に変更した。
+[docs/prd/schedule-robot-fleet.md](schedule-robot-fleet.md)を企業向けフリート管理から個人・家庭向けに書き替えたことを受けた整理。
+**ADR 0047・0050・0055・0057は改訂済み**(本線変更に合わせて全面改訂、Git履歴に企業向け旧版が残る)。それ以外は分類のみで、ADR本文はまだ更新していない。
 
 | ADR | 分類 | 補足 |
 | --- | --- | --- |
@@ -28,16 +28,16 @@ PR #19の2回目の再レビューで「未承認の設計を温存するため�
 | [0044](../adr/0044-testability-clock-and-io-ports.md) テスト容易性 | 直接再利用 | — |
 | [0045](../adr/0045-schedule-robot-tenant-offboarding-and-retention.md) テナント退会・保持 | 要見直し | 「テナント解約」ではなく、個人の所有権移転(売却・譲渡)を主眼に書き直す([業務シナリオ](schedule-robot-fleet-scenarios.md)の「ロボット自身のライフサイクル」) |
 | [0046](../adr/0046-robot-device-credential-lifecycle.md) デバイス資格情報 | 直接再利用 | — |
-| [0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md) Schedule/Job分離 | **要再定義** | Scheduleは「Trigger(時間指定)の一種」として再定義。Jobは実行単位として維持するが、バックエンド常時一元判定(CAS)の前提は[ドメインモデル案のクラウド/エッジ責務分離](schedule-robot-fleet-domain-model.md#クラウドと実機の責務分離要見直し2026-12-04時点の方向性)の方針転換により見直しが必要 |
+| [0047](../adr/0047-schedule-job-separation-and-multi-channel-advance.md) Routineの進行判定・Scheduleの再定義 | **改訂済み** | Scheduleは「Trigger(時間指定)の一種」として再定義。ステップ進行判定(CAS)はクラウドの一元判定から実機のAutonomous Behaviorへ移した |
 | [0048](../adr/0048-robot-ota-maintenance-and-zero-downtime-cloud.md) OTA/メンテナンス | 要見直し | 企業の複数台ローリング更新は不要。個人向けに簡略化する |
 | [0049](../adr/0049-robot-face-asset-prefetch-and-state-sync.md) 顔アセット・状態同期 | 直接再利用 | — |
-| [0050](../adr/0050-job-steps-and-behavior-policies.md) Step/BehaviorPolicy | **要再評価** | StepはActionとの関係を整理する(表現力不足、[ドメインモデル案の中心概念](schedule-robot-fleet-domain-model.md#中心となる概念)参照)。BehaviorPolicyは「常駐の自律的な振る舞い」として概念自体は再評価のうえ活用できそう |
+| [0050](../adr/0050-job-steps-and-behavior-policies.md) Action・常駐の振る舞い | **改訂済み** | Step→Action、BehaviorPolicy→常駐の振る舞いに読み替え。通常の充電判断・競合判定もAutonomous Behaviorの一種として含めた。Action種別一覧はまだ確定しない方針を維持 |
 | [0051](../adr/0051-robot-edge-scope-and-repo-placement.md)〜[0054](../adr/0054-robot-edge-failsafe-and-deadman-switch.md) ロボットエッジ(Rust) | 直接再利用 | ドメインの違いに依存しない |
-| [0055](../adr/0055-robot-edge-offline-persistence-and-reconcile.md) オフライン永続化とReconcile | **要見直し** | SQLiteによるローカル永続化自体は再利用できるが、クラウド側CAS判定を前提とした事後同期の方式は、実機が行動の進行を自律管理する方針([ドメインモデル案のクラウド/エッジ責務分離](schedule-robot-fleet-domain-model.md#クラウドと実機の責務分離要見直し2026-12-04時点の方向性))に合わせて見直す |
+| [0055](../adr/0055-robot-edge-offline-persistence-and-reconcile.md) エッジ側のローカル永続化と実行履歴の同期 | **改訂済み** | クラウド側CAS判定を前提とした事後同期(ReconcileSteps)を廃止し、Routineの進行状態はローカルが正本、ExecutionHistoryの同期のみクラウドへ送る方式に変更 |
 | [0056](../adr/0056-cloud-authority-vs-physical-execution-state.md) クラウド正本・物理実行状態の分離 | **一部見直し** | 「実行状態の正本は実機」という原則は個人向けの方向性とも整合するが、企業の代替機割り当て等を前提にした記述は見直しが必要 |
-| [0057](../adr/0057-work-plan-template-entity.md) 作業計画(Plan) | **統合を検討** | PlanはAction列のみを持ち、Trigger・Conditionを持たない。Routineへの統合(PlanをRoutineの一部として吸収する)を検討する |
-| [0058](../adr/0058-site-floor-location-master-data.md) 拠点マスタ | 要見直し | 企業の拠点階層(Site/Floor)を家庭の部屋(リビング/寝室/玄関)として簡略化する |
-| [0059](../adr/0059-schedule-robot-permission-model.md) 権限モデル | **要件確定後に再評価** | 家庭内のプライバシー要件([ロボットの所有権ライフサイクルと家庭内のプライバシー](schedule-robot-fleet-ownership-and-privacy.md))が固まってから、permissionの粒度がそれを表現できるか確認する。permissionベースという仕組み自体は変更不要 |
+| [0057](../adr/0057-work-plan-template-entity.md) Plan→Routineへの統合 | **改訂済み** | 独立したPlanエンティティを廃止し、RoutineがAction列を直接持つ構成にした。テンプレート再利用は初期スコープで想定しない |
+| [0058](../adr/0058-site-floor-location-master-data.md) 拠点マスタ | 要見直し | 企業の拠点階層(Site/Floor)を家庭の部屋(リビング/寝室/玄関)として簡略化する。Planへの参照はRoutineへの参照に修正済み |
+| [0059](../adr/0059-schedule-robot-permission-model.md) 権限モデル | **要件確定後に再評価** | 家庭内のプライバシー要件([ロボットの所有権ライフサイクルと家庭内のプライバシー](schedule-robot-fleet-ownership-and-privacy.md))が固まってから、permissionの粒度がそれを表現できるか確認する。`plan:*`は`routine:*`に読み替え済み |
 
 **Meeting(MTG)**: [proto/schedulerobot/v1/schedulerobot.proto](../../proto/schedulerobot/v1/schedulerobot.proto)の`ScheduleType.MEETING`として残っているが、初期のAPI契約から除外することを推奨する(個人向け本線とは無関係なため)。企業向け拡張を検討する際に[既知のギャップ](../architecture/known-gaps-schedule-robot.md)から再検討する。実際のproto変更はまだ行っていない。
 
