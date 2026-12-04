@@ -16,7 +16,7 @@ import { ServicePipelineStack } from './pipeline-stack';
 // follow. Set `database` if the service owns its own Aurora database
 // (database-per-service — see docs/adr/0004).
 /** The GitHub repository whose Actions may push images (owner/name). */
-export const DEFAULT_REPO = 'aq35/turbo-octo-funicular';
+export const DEFAULT_REPO = 'aq35/robot-action-platform';
 
 export interface ServiceConfig {
   name: string;

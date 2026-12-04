@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BLOB_URL = "https://github.com/aq35/turbo-octo-funicular/blob/main/"
+BLOB_URL = "https://github.com/aq35/robot-action-platform/blob/main/"
 
 
 def main():
